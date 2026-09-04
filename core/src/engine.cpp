@@ -127,11 +127,12 @@ namespace engine {
         delayedMark_ = false;
     }
 
+    // BUFFER HIỆN TẠI DƯỚI DẠNG UTF8
     std::string InputProcessor::preedit() const {
         if (literal_) {
             return toUtf8(flat_);
         }
-        // Dau go tre + vi pham luat coda tac -> tu nuoc ngoai: tra lai chuoi tho
+
         if (delayedMark_ && !syl_.toneOk()) {
             return toUtf8(flat_);
         }
@@ -141,6 +142,8 @@ namespace engine {
     Result InputProcessor::show() const {
         return {Action::UPDATE_PREEDIT, preedit()};
     }
+
+    // XỬ LÝ 1 PHÍM KÝ TỰ: TRANSFORM HOẶC APPEND
     void InputProcessor::feedChar(const char32_t orig) {
         const char32_t low = toLowerVi(orig);
         const bool upper = low != orig;

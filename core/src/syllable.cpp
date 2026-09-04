@@ -29,6 +29,31 @@ namespace engine {
         bool isMarkedVowel(const char32_t c) {
             return c == U'ă' || c == U'â' || c == U'ê' || c == U'ô' || c == U'ơ' || c == U'ư';
         }
+
+        constexpr bool isStopCoda(const std::u32string_view c) noexcept {
+            switch (c.size()) {
+                case 1:
+                    return c[0] == U'p' || c[0] == U't' || c[0] == U'c';
+                case 2:
+                    return c[0] == U'c' && c[1] == U'h';
+                default:
+                    return false;
+            }
+        }
+
+        constexpr bool isValidCoda(const std::u32string_view c) noexcept {
+            switch (c.size()) {
+                case 0:
+                    return true; // coda rỗng hợp lệ
+                case 1:
+                    return c[0] == U'c' || c[0] == U'm' || c[0] == U'n' || c[0] == U'p' || c[0] == U't';
+                case 2:
+                    return (c[0] == U'c' && c[1] == U'h') // ch
+                           || (c[0] == U'n' && (c[1] == U'g' || c[1] == U'h')); // ng, nh
+                default:
+                    return false;
+            }
+        }
     } // namespace
 
     void Syllable::pushInitial(const char32_t c, const bool upper) {
@@ -137,24 +162,11 @@ namespace engine {
     bool Syllable::structureOk() const {
         // Coda hop le: rong, c, ch, m, n, ng, nh, p, t
         // (i/y/o/u cuoi da duoc phan vao vowel roi)
-        if (coda.empty()) {
-            return true;
-        }
-        static constexpr std::u32string_view VALID_CODAS[] = {U"c", U"ch", U"m", U"n", U"ng", U"nh", U"p", U"t"};
-        for (const auto v: VALID_CODAS) {
-            if (coda == v) {
-                return true;
-            }
-        }
-        return false;
+        return isValidCoda(coda);
     }
 
     bool Syllable::toneOk() const {
-        const bool stopCoda = coda == U"p" || coda == U"t" || coda == U"c" || coda == U"ch";
-        if (!stopCoda) {
-            return true;
-        }
-        return tone == 1 || tone == 5; // sac hoac nang
+        return !isStopCoda(coda) || tone == 1 || tone == 5; // SẮC HOẶC NẶNG
     }
 
 } // namespace engine

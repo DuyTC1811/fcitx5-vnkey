@@ -35,12 +35,11 @@ namespace engine {
 
         void reset();
 
-        // BUFFER HIỆN TẠI DƯỚI DẠNG UTF8
         [[nodiscard]] std::string preedit() const;
 
     private:
-        [[nodiscard]] Result show() const; // helper: compose + tra UPDATE_PREEDIT
-        void feedChar(char32_t orig); // xu ly 1 phim ky tu: transform hoac append
+        [[nodiscard]] Result show() const;
+        void feedChar(char32_t orig);
         std::unique_ptr<InputMethodDef> method_;
         Config cfg_;
         std::u32string raw_; // phim tho nguoi dung da go: "mas"
@@ -50,6 +49,5 @@ namespace engine {
         bool delayedMark_ = false; // dau chu duoc go SAU khi da co coda (data, depe)
     };
 
-    // Tien ich chuyen doi (implement trong engine.cpp)
     std::string toUtf8(std::u32string_view s);
 } // namespace engine

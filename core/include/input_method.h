@@ -25,6 +25,4 @@ namespace engine {
     };
 
     std::unique_ptr<InputMethodDef> makeTelex();
-
-    std::unique_ptr<InputMethodDef> makeVni();
 } // namespace engine
