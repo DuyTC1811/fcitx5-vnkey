@@ -3,20 +3,25 @@ Section: utils
 Priority: optional
 Maintainer: Duy Tran <duytran.81811@gmail.com>
 Build-Depends: debhelper-compat (= 13),
-               cmake,
-               g++,
+               cmake (>= 3.28),
+               g++ (>= 13),
+               extra-cmake-modules,
+               gettext,
                libfcitx5core-dev,
                libfcitx5config-dev,
                libfcitx5utils-dev
-Standards-Version: 4.6.2
+Standards-Version: 4.7.0
 Homepage: https://github.com/duytran/fcitx5-vnkey
+Vcs-Git: https://github.com/duytran/fcitx5-vnkey.git
+Vcs-Browser: https://github.com/duytran/fcitx5-vnkey
 Rules-Requires-Root: no
 
 Package: fcitx5-vnkey
 Architecture: any
 Depends: ${shlibs:Depends},
          ${misc:Depends},
-         fcitx5
+         fcitx5 (>= 5.0.0)
+Enhances: fcitx5
 Description: Vietnamese input method (Telex) for Fcitx5
  fcitx5-vnkey is a Vietnamese input method engine for the Fcitx5
  input method framework. It supports the Telex typing method with

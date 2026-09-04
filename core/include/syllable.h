@@ -1,10 +1,9 @@
 #pragma once
-#include <optional>
 #include <string>
 #include <vector>
 
 namespace engine {
-    // ÂM TIẾT TIẾNG VIỆT : [PHỤ ÂM GIẤU][van][THANH ĐIỆU]
+    // ÂM TIẾT TIẾNG VIỆT : [PHỤ ÂM GIẤU][VẦN][THANH ĐIỆU]
     // initial/vowel/coda LUON chua lowercase — case goc luu o cac co up* song song,
     // va CHI duoc ap dung mot cho duy nhat: cuoi compose().
     struct Syllable {

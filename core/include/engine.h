@@ -35,7 +35,8 @@ namespace engine {
 
         void reset();
 
-        [[nodiscard]] std::string preedit() const; // buffer hien tai duoi dang UTF-8
+        // BUFFER HIỆN TẠI DƯỚI DẠNG UTF8
+        [[nodiscard]] std::string preedit() const;
 
     private:
         [[nodiscard]] Result show() const; // helper: compose + tra UPDATE_PREEDIT

@@ -58,7 +58,7 @@ void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
 
     switch (r.action) {
         case engine::Action::PASS_THROUGH:
-            // Core khong xu ly phim nay -> khong accept, de Fcitx5 forward cho app.
+            // KHÔNG SỬ LÝ PHÍM NÀY
             return;
 
         case engine::Action::UPDATE_PREEDIT:

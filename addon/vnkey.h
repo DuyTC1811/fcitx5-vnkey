@@ -20,8 +20,11 @@ public:
 class VnKeyEngine final : public fcitx::InputMethodEngine {
 public:
     explicit VnKeyEngine(fcitx::Instance* instance);
+
     void keyEvent(const fcitx::InputMethodEntry& entry, fcitx::KeyEvent& keyEvent) override;
+
     void reset(const fcitx::InputMethodEntry& entry, fcitx::InputContextEvent& event) override;
+
     void activate(const fcitx::InputMethodEntry& entry, fcitx::InputContextEvent& event) override;
 
 private:
