@@ -6,15 +6,23 @@
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/instance.h>
 
+#include "direct_output.h"
 #include "engine.h"
 
 // State theo tung InputContext (moi o nhap lieu / cua so co buffer rieng).
-// InputProcessor la lop core thuan, khong the ke thua lop cua Fcitx5,
-// nen ta boc no vao mot InputContextProperty de Fcitx5 quan ly vong doi.
+// InputProcessor va DirectOutput la lop core thuan, khong the ke thua lop cua Fcitx5,
+// nen ta boc chung vao mot InputContextProperty de Fcitx5 quan ly vong doi.
 class VnKeyState final : public fcitx::InputContextProperty {
 public:
     VnKeyState() : processor_(engine::makeTelex()) {}
+
+    void reset() {
+        processor_.reset();
+        output_.reset();
+    }
+
     engine::InputProcessor processor_;
+    engine::DirectOutput output_; // go thang bang backspace gia: nho chu da dua vao app
 };
 
 class VnKeyEngine final : public fcitx::InputMethodEngine {

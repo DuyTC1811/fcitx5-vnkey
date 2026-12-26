@@ -56,6 +56,17 @@ namespace engine {
         }
     } // namespace
 
+    std::pair<char32_t, int> splitTone(const char32_t lower) {
+        for (const auto& row: TONE_TABLE) {
+            for (int tone = 1; tone <= 5; ++tone) {
+                if (row[tone] == lower) {
+                    return {row[0], tone};
+                }
+            }
+        }
+        return {lower, 0};
+    }
+
     void Syllable::pushInitial(const char32_t c, const bool upper) {
         initial += c;
         upInitial.push_back(upper);

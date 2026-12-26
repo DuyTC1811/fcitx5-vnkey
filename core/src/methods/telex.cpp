@@ -1,5 +1,6 @@
 #include <ranges>
 
+#include "chars.h"
 #include "input_method.h"
 
 namespace engine {
@@ -16,6 +17,26 @@ namespace engine {
         public:
             [[nodiscard]] const char* name() const override {
                 return "telex";
+            }
+
+            [[nodiscard]] std::u32string keysFor(const std::u32string_view word) const override {
+                std::u32string keys;
+                int tone = 0;
+                for (const char32_t c: word) {
+                    const char32_t low = toLowerVi(c);
+                    const bool upper = low != c;
+                    const auto [base, t] = splitTone(low);
+                    if (t != 0) {
+                        tone = t;
+                    }
+                    const std::u32string letter = telexOf(base);
+                    keys += upper ? toUpperVi(letter[0]) : letter[0];
+                    keys.append(letter, 1); // phim dau chu (aa, aw, dd...) giu chu thuong
+                }
+                if (tone != 0) {
+                    keys += TONE_KEYS[tone]; // phim thanh go cuoi tu
+                }
+                return keys;
             }
 
             [[nodiscard]] std::optional<Transform> match(const Syllable& cur, const char32_t key) const override {
@@ -112,6 +133,29 @@ namespace engine {
             }
 
         private:
+            static constexpr char32_t TONE_KEYS[] = U" sfrxj";
+
+            static std::u32string telexOf(const char32_t base) {
+                switch (base) {
+                    case U'ă':
+                        return U"aw";
+                    case U'â':
+                        return U"aa";
+                    case U'ê':
+                        return U"ee";
+                    case U'ô':
+                        return U"oo";
+                    case U'ơ':
+                        return U"ow";
+                    case U'ư':
+                        return U"uw";
+                    case U'đ':
+                        return U"dd";
+                    default:
+                        return {base};
+                }
+            }
+
             static int toneOf(const char32_t key) {
                 switch (key) {
                     case U's':

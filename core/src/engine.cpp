@@ -31,6 +31,56 @@ namespace engine {
         return out;
     }
 
+    std::u32string fromUtf8(const std::string_view s) {
+        constexpr char32_t replacement = 0xFFFD;
+        std::u32string out;
+        out.reserve(s.size());
+        size_t i = 0;
+        while (i < s.size()) {
+            const auto lead = static_cast<unsigned char>(s[i]);
+            size_t len = 0;
+            char32_t cp = 0;
+            if (lead < 0x80) {
+                len = 1;
+                cp = lead;
+            } else if ((lead & 0xE0) == 0xC0) {
+                len = 2;
+                cp = lead & 0x1F;
+            } else if ((lead & 0xF0) == 0xE0) {
+                len = 3;
+                cp = lead & 0x0F;
+            } else if ((lead & 0xF8) == 0xF0) {
+                len = 4;
+                cp = lead & 0x07;
+            } else {
+                out += replacement;
+                ++i;
+                continue;
+            }
+            if (i + len > s.size()) {
+                out += replacement;
+                break;
+            }
+            bool ok = true;
+            for (size_t k = 1; k < len; ++k) {
+                const auto next = static_cast<unsigned char>(s[i + k]);
+                if ((next & 0xC0) != 0x80) {
+                    ok = false;
+                    break;
+                }
+                cp = cp << 6 | (next & 0x3F);
+            }
+            if (!ok) {
+                out += replacement;
+                ++i;
+                continue;
+            }
+            out += cp;
+            i += len;
+        }
+        return out;
+    }
+
     namespace {
         char32_t applyCircumflex(const char32_t c) {
             switch (c) {
@@ -127,6 +177,18 @@ namespace engine {
         delayedMark_ = false;
     }
 
+    bool InputProcessor::restore(const std::u32string_view word) {
+        reset();
+        for (const char32_t c: method_->keysFor(word)) {
+            feedChar(c);
+        }
+        if (fromUtf8(preedit()) != word) {
+            reset();
+            return false;
+        }
+        return true;
+    }
+
     // BUFFER HIỆN TẠI DƯỚI DẠNG UTF8
     std::string InputProcessor::preedit() const {
         if (literal_) {
@@ -140,7 +202,7 @@ namespace engine {
     }
 
     Result InputProcessor::show() const {
-        return {Action::UPDATE_PREEDIT, preedit()};
+        return {.action = Action::UPDATE_PREEDIT, .text = preedit()};
     }
 
     // XỬ LÝ 1 PHÍM KÝ TỰ: TRANSFORM HOẶC APPEND
@@ -255,13 +317,9 @@ namespace engine {
                 if (raw_.empty()) {
                     return {.action = Action::PASS_THROUGH, .text = ""};
                 }
-                // Replay: bo phim cuoi, dung lai syl_ tu dau — raw_/syl_ khong bao gio lech
-                const std::u32string keys(raw_.begin(), raw_.end() - 1);
-                reset();
-                for (const char32_t c: keys) {
-                    feedChar(c);
-                }
-                return show();
+                // App tu xoa (giu phim thi app tu lap phim — bo go khong nuot lan nhan dau);
+                // bo go quen tu dang go. Go tiep thi addon nap lai tu bang restore().
+                return commitAndForward();
             }
 
             case S::DELETE: {

@@ -1,85 +1,131 @@
-#include "engine.h"
-#include "input_method.h"
-#include "test_helpers.h"
+// LUAT GO TELEX: go chuoi phim nao thi app hien chu gi.
+#include "helpers.h"
 
-void test_telex() {
-    using namespace engine;
+using test::expectTyping;
 
-    std::printf("\n--- TELEX: 5 THANH ĐIỆU ---\n");
-    {
-        TELEX("as", "á", "as >>> á");
-        TELEX("af", "à", "af >>> à");
-        TELEX("ar", "ả", "ar >>> ả");
-        TELEX("ax", "ã", "ax >>> ã");
-        TELEX("aj", "ạ", "aj >>> ạ");
-    }
+TEST(Telex, Tones) {
+    expectTyping({
+            {"as", "á"},
+            {"af", "à"},
+            {"ar", "ả"},
+            {"ax", "ã"},
+            {"aj", "ạ"},
+    });
+}
 
-    std::printf("\n--- TELEX: DẤU CHỮ ---\n");
-    {
-        TELEX("aa", "â", "aa >>> â");
-        TELEX("aw", "ă", "aw >>> ă");
-        TELEX("oo", "ô", "oo >>> ô");
-        TELEX("ow", "ơ", "ow >>> ơ");
-        TELEX("uw", "ư", "uw >>> ư");
-        TELEX("ee", "ê", "ee >>> ê");
-        TELEX("dd", "đ", "dd >>> đ");
-        TELEX("aaa", "aa", "gõ lặp 3 lần -> huỷ giấu aaa >>> 'aa'");
-    }
-    std::printf("\n--- TELEX: DẤU CHỮ + THANH ĐIỆU ---\n");
-    {
-        TELEX("aas", "ấ", "aas >>> ấ");
-        TELEX("aws", "ắ", "aws >>> ắ");
-        TELEX("ows", "ớ", "ows >>> ớ");
-        TELEX("gocso", "gốc", "gocso >>> 'gốc'");
-        TELEX("gocos", "gốc", "gocos >>> 'gốc' (dao thu tu s/o)");
-        TELEX("goocs", "gốc", "goocs >>> 'gốc' (oo truoc coda)");
-        TELEX("hocj", "học", "hocj >>> 'học'");
-        TELEX("nhatas", "nhất", "nhatas >>> 'nhất' (a sau coda t)");
-    }
+TEST(Telex, VowelMarks) {
+    expectTyping({
+            {"aa", "â"},
+            {"aw", "ă"},
+            {"ee", "ê"},
+            {"oo", "ô"},
+            {"ow", "ơ"},
+            {"uw", "ư"},
+            {"dd", "đ"},
+    });
+}
 
-    std::printf("\n--- TELEX: TỪ HOÀN CHỈNH ---\n");
-    {
-        TELEX("toans", "toán", "toans >>> 'toán'");
-        TELEX("hoas", "hoá", "hoas >>> 'hoá' [Không phải 'hóa']");
-        TELEX("hocj", "học", "hocj >>> 'học'");
-        TELEX("ngoaij", "ngoại", "ngoaij >>> ngoại");
-        TELEX("quar", "quả", "quar >>> 'quả");
-        TELEX("ddoongf", "đồng", "ddoongf >>> 'đồng'");
-        TELEX("Vieetj", "Việt", "Vieetj >>> 'Việt'");
-        TELEX("dduwowcj", "được", "dduwowcj >>> 'được'");
-        TELEX("nguwowfi", "người", "nguwowfi>>> 'người'");
-        TELEX("tieengs", "tiếng", "tieengs >>> 'tiếng'");
-        TELEX("huowngs", "hướng", "huowngs >>> 'hướng'");
-        TELEX("nguowif", "người", "nguowif >>> 'người'");
-        TELEX("quowr", "quở", "quowr>>> 'quở'");
-        TELEX("tieengs", "tiếng", "tieengs >>> 'tiếng'");
-        TELEX("VIEETJ", "VIỆT", "[CapsLock]: VIEETJ >>> 'VIỆT'");
-        TELEX("DDoongf", "Đồng", "DDoongf >>> 'Đồng'");
-        TELEX("Hoaf", "Hoà", "Hoaf >>> 'Hoà'");
-    }
+TEST(Telex, MarkThenTone) {
+    expectTyping({
+            {"aas", "ấ"},
+            {"aws", "ắ"},
+            {"ows", "ớ"},
+    });
+}
 
-    std::printf("\n--- TELEX: HORN EDGE CASES ---\n");
-    {
-        InputProcessor p(makeTelex());
-        TELEX("uwaw", "uaw", "uwaw >>>'uaw'");
-        TELEX("huowng","hương", "huowng >>> 'huowng'");
-        TELEX("huowngw","huowng", "huowngw >>> 'huowng'");
-        TELEX("quowfn", "quờn", "quowfn >>> 'quờn'");
-        TELEX("ruawr", "rửa", "ruawr >>> 'rửa'");
-        TELEX("muaw", "mưa", "muaw >>> 'mưa'");
-        TELEX("cuawr", "cửa", "cuawr >>> 'cửa'");
-        TELEX("duwaf", "dừa", "duwaf >>> 'dừa'"); // w truoc a: uw -> ư roi + a
-        TELEX("chuaws", "chứa", "chuaws >>> 'chứa'");
-        TELEX("giuawx", "giữa", "giuawx >>> 'giữa'");
-        TELEX("quawng", "quăng", "quawng >>> 'quăng'");
-        TELEX("quawns", "quắn", "quawns >>> 'quắn'");
-        TELEX("xoawn", "xoăn", "xoawn >>> 'xoăn'");
-        TELEX("huowng", "hương", "huowng >>> 'hương'");
-        TELEX("dduwowcj", "được", "dduwowcj >>> 'được'");
-        TELEX("muaww", "muaw", "muaww >>> 'muaw' (huy horn)");
-        TELEX("kaffka", "kafka", "kafka >>> 'kafka");
-        TELEX("Kaffka", "Kafka", "Kafka >>> 'Kafka");
-        TELEX("data", "data", "data >>> 'data'");
-        TELEX("gias", "giá", "gias >>> 'giá'");
+TEST(Telex, MarkTypedAfterFinalConsonant) {
+    expectTyping({
+            {"gocso", "gốc"},
+            {"gocos", "gốc"},
+            {"goocs", "gốc"},
+            {"nhatas", "nhất"},
+    });
+}
+
+TEST(Telex, RepeatedKeyCancels) {
+    expectTyping({
+            {"aaa", "aa"},
+            {"muaww", "muaw"},
+            {"huowngw", "huowng"},
+            {"uwaw", "uaw"},
+            {"kaffka", "kafka"},
+    });
+}
+
+TEST(Telex, CommonWords) {
+    expectTyping({
+            {"toans", "toán"},
+            {"hocj", "học"},
+            {"ngoaij", "ngoại"},
+            {"quar", "quả"},
+            {"gias", "giá"},
+            {"ddoongf", "đồng"},
+            {"tieengs", "tiếng"},
+            {"dduwowcj", "được"},
+            {"nguwowfi", "người"},
+            {"nguowif", "người"},
+    });
+}
+
+TEST(Telex, UoPairTakesHornOnBoth) {
+    expectTyping({
+            {"huowng", "hương"},
+            {"huowngs", "hướng"},
+            {"quowr", "quở"},
+            {"quowfn", "quờn"},
+    });
+}
+
+TEST(Telex, UaPairTakesHornOnU) {
+    expectTyping({
+            {"muaw", "mưa"},
+            {"ruawr", "rửa"},
+            {"cuawr", "cửa"},
+            {"chuaws", "chứa"},
+            {"giuawx", "giữa"},
+            {"duwaf", "dừa"},
+    });
+}
+
+TEST(Telex, QuTakesBreveOnA) {
+    expectTyping({
+            {"quawng", "quăng"},
+            {"quawns", "quắn"},
+            {"xoawn", "xoăn"},
+    });
+}
+
+TEST(Telex, ToneStyle) {
+    expectTyping({{"hoas", "hoá"}}, {.newToneStyle = true});
+    expectTyping({{"hoas", "hóa"}}, {.newToneStyle = false});
+}
+
+TEST(Telex, KeepsLetterCase) {
+    expectTyping({
+            {"Vieetj", "Việt"},
+            {"VIEETJ", "VIỆT"},
+            {"DDoongf", "Đồng"},
+            {"Hoaf", "Hoà"},
+            {"Kaffka", "Kafka"},
+    });
+}
+
+TEST(Telex, NonVietnameseWordsStayLiteral) {
+    expectTyping({
+            {"data", "data"},
+            {"kafka", "kafka"},
+            {"KAFKA", "KAFKA"},
+    });
+}
+
+TEST(Telex, KeysForRebuildsEveryWord) {
+    // keysFor dung de nap lai tu co san trong app: go lai cac phim do phai ra dung tu.
+    const auto telex = engine::makeTelex();
+    for (const char* word: {"việt", "Việt", "VIỆT", "đường", "người", "hoá", "quả", "giữa", "Đồng", "ươ", "kafka"}) {
+        SCOPED_INFO(word);
+        const std::string keys = engine::toUtf8(telex->keysFor(engine::fromUtf8(word)));
+        EXPECT_EQ(test::typed(keys), std::string(word));
     }
+    EXPECT_EQ(engine::toUtf8(telex->keysFor(U"Việt")), std::string("Vieetj"));
+    EXPECT_EQ(engine::toUtf8(telex->keysFor(U"đường")), std::string("dduwowngf"));
 }

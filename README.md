@@ -46,10 +46,14 @@ sudo cmake --install build
 Hoặc dùng Makefile có sẵn ở thư mục gốc:
 
 ```bash
-make build   # build project
-make test    # chạy test cho core engine
-make clean   # dọn build directory
-make rebuild # clean + build lại từ đầu
+make          # build core + chạy test (mặc định)
+make asan     # chạy test với AddressSanitizer + UBSan, giống CI
+make check    # build cả addon Fcitx5 + chạy test
+make install  # build Release rồi cài vào /usr (cần sudo)
+make restart  # khởi động lại Fcitx5 để nạp addon vừa cài
+make rebuild  # xoá sạch rồi build + test lại từ đầu
+make clean    # xoá mọi thư mục build
+make help     # xem tất cả lệnh
 ```
 
 ### Sau khi cài đặt

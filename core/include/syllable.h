@@ -1,8 +1,12 @@
 #pragma once
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace engine {
+    // Tach nguyen am co thanh (chu thuong): 'ệ' -> {'ê', 5}. Khong co thanh: {c, 0}.
+    [[nodiscard]] std::pair<char32_t, int> splitTone(char32_t lower);
+
     // ÂM TIẾT TIẾNG VIỆT : [PHỤ ÂM GIẤU][VẦN][THANH ĐIỆU]
     // initial/vowel/coda LUON chua lowercase — case goc luu o cac co up* song song,
     // va CHI duoc ap dung mot cho duy nhat: cuoi compose().

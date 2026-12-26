@@ -1,5 +1,6 @@
 add_library(engine STATIC
         src/engine.cpp
+        src/direct_output.cpp
         src/syllable.cpp
         src/methods/telex.cpp
 )

@@ -1,5 +1,7 @@
 #pragma once
+#include <memory>
 #include <string>
+#include <string_view>
 
 #include "input_method.h"
 #include "keyinput.h"
@@ -8,14 +10,12 @@ namespace engine {
     enum class Action {
         PASS_THROUGH, // core khong xu ly, tra phim lai cho app
         UPDATE_PREEDIT, // cap nhat preedit = text
-        COMMIT, // commit text, xoa buffer
-        COMMIT_WITH_BACKSPACE // gui `backspaces` phim xoa roi commit text (fake-backspace)
+        COMMIT // commit text, xoa buffer
     };
 
     struct Result {
         Action action = Action::PASS_THROUGH;
         std::string text; // UTF-8
-        int backspaces = 0;
         bool forwardKey = false; // commit xong VAN tra phim goc cho app (Enter/Tab)
     };
 
@@ -35,6 +35,14 @@ namespace engine {
 
         void reset();
 
+        [[nodiscard]] bool empty() const {
+            return raw_.empty();
+        }
+
+        // Nap lai mot tu da co trong app de go tiep ("viê" + "tj" -> "việt").
+        // false (va buffer rong) neu bo go khong tao lai dung chu do.
+        bool restore(std::u32string_view word);
+
         [[nodiscard]] std::string preedit() const;
 
     private:
@@ -50,4 +58,7 @@ namespace engine {
     };
 
     std::string toUtf8(std::u32string_view s);
+
+    // Giai ma UTF-8; byte sai duoc thay bang U+FFFD.
+    std::u32string fromUtf8(std::string_view s);
 } // namespace engine
