@@ -25,10 +25,10 @@ namespace engine {
                 // dd -> đ: phai check TRUOC valid(), vi buffer "d" chua co nguyen am
                 if (key == U'd') {
                     if (cur.initial == U"đ") {
-                        return Transform{Transform::Kind::CANCEL_MARK, MARK_DSTROKE};
+                        return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_DSTROKE};
                     }
                     if (cur.initial == U"d" && cur.vowel.empty()) {
-                        return Transform{Transform::Kind::MARK, MARK_DSTROKE};
+                        return Transform{.kind = Transform::Kind::MARK, .value = MARK_DSTROKE};
                     }
                 }
 
@@ -39,28 +39,28 @@ namespace engine {
                 // 1. THANH ĐIỆU: s f r x j
                 if (const int tone = toneOf(key); tone != 0) {
                     if (cur.tone == tone) { // go lap -> huy
-                        return Transform{Transform::Kind::CANCEL_TONE, tone};
+                        return Transform{.kind = Transform::Kind::CANCEL_TONE, .value = tone};
                     }
-                    return Transform{Transform::Kind::TONE, tone};
+                    return Transform{.kind = Transform::Kind::TONE, .value = tone};
                 }
 
                 // 2. DẤU CHỮ
                 switch (key) {
                     case U'a': // aa -> â
                         if (contains(cur.vowel, U'â')) {
-                            return Transform{Transform::Kind::CANCEL_MARK, MARK_CIRCUMFLEX};
+                            return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_CIRCUMFLEX};
                         }
                         if (endsWith(cur.vowel, U'a')) {
-                            return Transform{Transform::Kind::MARK, MARK_CIRCUMFLEX};
+                            return Transform{.kind = Transform::Kind::MARK, .value = MARK_CIRCUMFLEX};
                         }
                         break;
 
                     case U'e': // ee -> ê
                         if (contains(cur.vowel, U'ê')) {
-                            return Transform{Transform::Kind::CANCEL_MARK, MARK_CIRCUMFLEX};
+                            return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_CIRCUMFLEX};
                         }
                         if (endsWith(cur.vowel, U'e')) {
-                            return Transform{Transform::Kind::MARK, MARK_CIRCUMFLEX};
+                            return Transform{.kind = Transform::Kind::MARK, .value = MARK_CIRCUMFLEX};
                         }
                         break;
 
@@ -81,16 +81,16 @@ namespace engine {
                             // Ngoai le: "ưo" + w -> hoan thien cap "ươ" (dduwowcj -> được)
                             for (size_t i = 0; i + 1 < cur.vowel.size(); ++i) {
                                 if (cur.vowel[i] == U'ư' && cur.vowel[i + 1] == U'o') {
-                                    return Transform{Transform::Kind::MARK, MARK_HORN};
+                                    return Transform{.kind = Transform::Kind::MARK, .value = MARK_HORN};
                                 }
                             }
                             // Con lai: da horn roi ma go them w la huy ("ưa"+w, "ươ"+w)
-                            return Transform{Transform::Kind::CANCEL_MARK, MARK_HORN};
+                            return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_HORN};
                         }
 
                         for (const char32_t it: std::views::reverse(cur.vowel)) {
                             if (it == U'a' || it == U'o' || it == U'u') {
-                                return Transform{Transform::Kind::MARK, MARK_HORN};
+                                return Transform{.kind = Transform::Kind::MARK, .value = MARK_HORN};
                             }
                         }
                         break;
@@ -98,10 +98,10 @@ namespace engine {
 
                     case U'd': // dd -> đ (dau chu tren PHU AM DAU, khong phai vowel)
                         if (cur.initial == U"đ") {
-                            return Transform{Transform::Kind::CANCEL_MARK, MARK_DSTROKE};
+                            return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_DSTROKE};
                         }
                         if (cur.initial == U"d") {
-                            return Transform{Transform::Kind::MARK, MARK_DSTROKE};
+                            return Transform{.kind = Transform::Kind::MARK, .value = MARK_DSTROKE};
                         }
                         break;
 

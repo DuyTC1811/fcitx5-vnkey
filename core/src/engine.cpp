@@ -236,7 +236,7 @@ namespace engine {
     Result InputProcessor::process(const KeyInput key) {
         // Helper: chot chu dang go + van chuyen phim goc cho app
         const auto commitAndForward = [this] {
-            Result r{Action::COMMIT, preedit()};
+            Result r{.action = Action::COMMIT, .text = preedit()};
             r.forwardKey = true;
             reset();
             return r;
@@ -244,7 +244,7 @@ namespace engine {
 
         if (key.ctrlOrAlt) {
             if (raw_.empty()) {
-                return {Action::PASS_THROUGH, ""};
+                return {.action = Action::PASS_THROUGH, .text = ""};
             }
             return commitAndForward(); // Ctrl+S giua chung: chot chu, app van nhan Ctrl+S
         }
@@ -253,7 +253,7 @@ namespace engine {
         switch (key.special) {
             case S::BACKSPACE: {
                 if (raw_.empty()) {
-                    return {Action::PASS_THROUGH, ""};
+                    return {.action = Action::PASS_THROUGH, .text = ""};
                 }
                 // Replay: bo phim cuoi, dung lai syl_ tu dau — raw_/syl_ khong bao gio lech
                 const std::u32string keys(raw_.begin(), raw_.end() - 1);
@@ -266,7 +266,7 @@ namespace engine {
 
             case S::DELETE: {
                 if (raw_.empty()) {
-                    return {Action::PASS_THROUGH, ""};
+                    return {.action = Action::PASS_THROUGH, .text = ""};
                 }
                 if (syl_.tone == 0) {
                     return commitAndForward(); // khong co dau -> chot chu, app tu xoa ben phai
@@ -277,10 +277,10 @@ namespace engine {
 
             case S::SPACE: {
                 if (raw_.empty()) {
-                    return {Action::PASS_THROUGH, ""};
+                    return {.action = Action::PASS_THROUGH, .text = ""};
                 }
                 // COMMIT THÊM KHOẢNG TRẮNG
-                Result r{Action::COMMIT, preedit() + " "};
+                Result r{.action = Action::COMMIT, .text = preedit() + " "};
                 reset();
                 return r;
             }
@@ -288,7 +288,7 @@ namespace engine {
             case S::ENTER:
             case S::TAB: {
                 if (raw_.empty()) {
-                    return {Action::PASS_THROUGH, ""};
+                    return {.action = Action::PASS_THROUGH, .text = ""};
                 }
                 // Commit chu, roi van chuyen phim goc cho app
                 // (Enter co the la "gui tin nhan", Tab la nhay o — khong duoc nuot)
@@ -297,9 +297,9 @@ namespace engine {
 
             case S::ESCAPE: {
                 if (raw_.empty()) {
-                    return {Action::PASS_THROUGH, ""};
+                    return {.action = Action::PASS_THROUGH, .text = ""};
                 }
-                Result r{Action::COMMIT, toUtf8(raw_)};
+                Result r{.action = Action::COMMIT, .text = toUtf8(raw_)};
                 reset();
                 return r;
             }
@@ -310,7 +310,7 @@ namespace engine {
 
         if (key.ch == 0) {
             if (raw_.empty()) {
-                return {Action::PASS_THROUGH, ""};
+                return {.action = Action::PASS_THROUGH, .text = ""};
             }
             return commitAndForward();
         }
