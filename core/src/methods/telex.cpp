@@ -46,7 +46,7 @@ namespace engine {
 
                 // 2. DẤU CHỮ
                 switch (key) {
-                    case U'a': // aa -> â, aaa -> huy
+                    case U'a': // aa -> â
                         if (contains(cur.vowel, U'â')) {
                             return Transform{Transform::Kind::CANCEL_MARK, MARK_CIRCUMFLEX};
                         }

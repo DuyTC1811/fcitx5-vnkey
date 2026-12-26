@@ -11,7 +11,6 @@ namespace fcitx {
 
         const KeyStates states = key.states();
         out.shift = states.test(KeyState::Shift);
-        // Bất kỳ Ctrl/Alt/Super nào -> core sẽ coi là passthrough.
         out.ctrlOrAlt = states.test(KeyState::Ctrl) || states.test(KeyState::Alt) || states.test(KeyState::Super);
 
         switch (key.sym()) {
@@ -38,8 +37,6 @@ namespace fcitx {
                 break;
         }
 
-        // Ký tự in được -> lấy codepoint Unicode. Trả 0 nếu không phải ký tự
-        // (phím mũi tên, F1...), core sẽ passthrough.
         out.ch = Key::keySymToUnicode(key.sym());
         return out;
     }
