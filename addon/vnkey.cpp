@@ -68,8 +68,8 @@ namespace {
 } // namespace
 
 VnKeyEngine::VnKeyEngine(Instance* instance) :
-    instance_(instance), factory_([](InputContext&) { return new VnKeyState(); }) {
-    instance_->inputContextManager().registerProperty("vnkeyState", &factory_);
+    factory_([](InputContext&) { return new VnKeyState(); }) {
+    instance->inputContextManager().registerProperty("vnkeyState", &factory_);
 }
 
 void VnKeyEngine::activate(const InputMethodEntry&, InputContextEvent& event) {

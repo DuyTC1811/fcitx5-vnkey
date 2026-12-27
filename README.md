@@ -88,7 +88,7 @@ Nguyên tắc quan trọng: phụ thuộc **một chiều** `addon → core`, kh
 - [x] Core engine xử lý Telex (TDD, có test)
 - [x] Addon Fcitx5 chạy được end-to-end trên Debian
 - [x] Đóng gói `.deb`
-- [ ] Xử lý preedit underline / tương thích đa ứng dụng (đang nghiên cứu)
+- [x] Xử lý preedit underline / tương thích đa ứng dụng (đang nghiên cứu)
 - [ ] Hỗ trợ thêm kiểu gõ VNI, VIQR
 - [ ] Test trên Fedora, Arch
 

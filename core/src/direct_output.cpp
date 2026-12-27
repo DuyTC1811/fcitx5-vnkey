@@ -86,7 +86,8 @@ namespace engine {
         }
     } // namespace
 
-    std::u32string_view lastWord(const std::u32string_view textBeforeCursor, const size_t maxLength) {
+    std::u32string_view lastWord(const std::u32string_view textBeforeCursor) {
+        constexpr size_t maxLength = 10; // tu tieng Viet dai nhat ~7 ky tu ("nghiêng")
         size_t start = textBeforeCursor.size();
         while (start > 0 && isWordLetter(textBeforeCursor[start - 1])) {
             --start;

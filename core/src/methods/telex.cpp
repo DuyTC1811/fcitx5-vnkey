@@ -15,10 +15,6 @@ namespace engine {
 
         class Telex final : public InputMethodDef {
         public:
-            [[nodiscard]] const char* name() const override {
-                return "telex";
-            }
-
             [[nodiscard]] std::u32string keysFor(const std::u32string_view word) const override {
                 std::u32string keys;
                 int tone = 0;

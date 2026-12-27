@@ -50,8 +50,8 @@ namespace engine {
         std::u32string shown_;
     };
 
-    // Tu (chu cai Latin/tieng Viet) nam sat ngay truoc con tro; rong neu khong co hoac dai hon maxLength.
-    [[nodiscard]] std::u32string_view lastWord(std::u32string_view textBeforeCursor, size_t maxLength = 10);
+    // Tu (chu cai Latin/tieng Viet) nam sat ngay truoc con tro; rong neu khong co hoac qua dai.
+    [[nodiscard]] std::u32string_view lastWord(std::u32string_view textBeforeCursor);
 
     // Nap lai tu ngay truoc con tro de go tiep: "viê|" + "tj" -> "việt".
     // Chi chay khi bo go dang khong go tu nao. true neu da nap.

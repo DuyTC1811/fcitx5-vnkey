@@ -10,7 +10,6 @@ namespace fcitx {
         engine::KeyInput out;
 
         const KeyStates states = key.states();
-        out.shift = states.test(KeyState::Shift);
         out.ctrlOrAlt = states.test(KeyState::Ctrl) || states.test(KeyState::Alt) || states.test(KeyState::Super);
 
         switch (key.sym()) {

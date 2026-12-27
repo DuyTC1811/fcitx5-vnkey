@@ -26,8 +26,6 @@ namespace engine {
 
         void pushCoda(char32_t c, bool upper);
 
-        void popBack(); // xoa ky tu cuoi: coda -> vowel -> initial; het vowel thi mat tone
-
         // Am tiet da vo cau truc (coda chua nguyen am) -> chi con la chuoi tho
         [[nodiscard]] bool broken() const;
 

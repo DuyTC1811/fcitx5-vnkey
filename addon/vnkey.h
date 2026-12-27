@@ -36,7 +36,6 @@ public:
     void activate(const fcitx::InputMethodEntry& entry, fcitx::InputContextEvent& event) override;
 
 private:
-    fcitx::Instance* instance_;
     fcitx::FactoryFor<VnKeyState> factory_;
 };
 

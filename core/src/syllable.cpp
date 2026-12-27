@@ -82,22 +82,6 @@ namespace engine {
         upCoda.push_back(upper);
     }
 
-    void Syllable::popBack() {
-        if (!coda.empty()) {
-            coda.pop_back();
-            upCoda.pop_back();
-        } else if (!vowel.empty()) {
-            vowel.pop_back();
-            upVowel.pop_back();
-        } else if (!initial.empty()) {
-            initial.pop_back();
-            upInitial.pop_back();
-        }
-        if (vowel.empty()) {
-            tone = 0;
-        }
-    }
-
     bool Syllable::broken() const {
         return coda.find_first_of(U"aeiouy") != std::u32string::npos;
     }
