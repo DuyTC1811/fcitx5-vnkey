@@ -32,9 +32,6 @@ CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
 PROFILE="${CONFIG_HOME}/fcitx5/profile"
 ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-vnkey.conf"
 AUTOSTART_FILE="${CONFIG_HOME}/autostart/org.fcitx.Fcitx5.desktop"
-FCITX_CONFIG="${CONFIG_HOME}/fcitx5/config"
-STATE_DIR="${CONFIG_HOME}/fcitx5-vnkey" # ghi nho nhung gi script da doi, de --uninstall tra lai
-GNOME_IBUS_UNIT="org.freedesktop.IBus.session.GNOME.service"
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*" >&2; }
@@ -194,46 +191,6 @@ setup_environment() {
     NEED_RELOGIN=1
 }
 
-# GNOME tu chay IBus moi lan dang nhap; Fcitx5 chay sau vai giay roi moi gianh lai quyen.
-# Trong luc tranh nhau (hoac neu thu tu khac di) GNOME bam vao IBus va tieng Viet khong chay.
-# Mask dich vu IBus cua GNOME (chi cho user nay, khong go goi ibus): GNOME se noi thang voi Fcitx5.
-disable_gnome_ibus() {
-    command -v systemctl >/dev/null 2>&1 || return 0
-    systemctl --user cat "${GNOME_IBUS_UNIT}" >/dev/null 2>&1 || return 0 # khong phai GNOME / khong co ibus
-    if [[ "$(systemctl --user is-enabled "${GNOME_IBUS_UNIT}" 2>/dev/null)" == masked ]]; then
-        return 0
-    fi
-    info "Tat IBus tu chay cua GNOME de khong tranh quyen voi Fcitx5"
-    systemctl --user mask "${GNOME_IBUS_UNIT}" >/dev/null
-    mkdir -p "${STATE_DIR}"
-    touch "${STATE_DIR}/ibus-masked"
-}
-
-# Dat mot tuy chon trong muc [Behavior] cua cau hinh Fcitx5, neu nguoi dung chua tu chon.
-set_fcitx_behavior() {
-    local key="$1" value="$2"
-    if [[ -f "${FCITX_CONFIG}" ]] && grep -q "^${key}=" "${FCITX_CONFIG}"; then
-        return 0
-    fi
-    mkdir -p "$(dirname "${FCITX_CONFIG}")"
-    if [[ -f "${FCITX_CONFIG}" ]] && grep -qx '\[Behavior\]' "${FCITX_CONFIG}"; then
-        sed -i "/^\[Behavior\]\$/a ${key}=${value}" "${FCITX_CONFIG}"
-    else
-        printf '\n[Behavior]\n%s=%s\n' "${key}" "${value}" >>"${FCITX_CONFIG}"
-    fi
-}
-
-# Mac dinh Fcitx5 de bo go TAT o moi cua so moi va moi lan khoi dong lai, nho rieng
-# tung cua so; GNOME lai khong hien bieu tuong -> nguoi dung tuong bo go luc chay luc khong.
-#   ActiveByDefault=True : cua so moi bat san tieng Viet (Ctrl+Space de sang tieng Anh)
-#   ShareInputState=All  : bat/tat mot lan la ap dung cho moi cua so
-# Goi khi Fcitx5 da tat (no ghi de file cau hinh khi thoat). Khong doi gia tri nguoi dung da chon.
-setup_fcitx_behavior() {
-    info "Bat san tieng Viet cho moi cua so"
-    set_fcitx_behavior ActiveByDefault True
-    set_fcitx_behavior ShareInputState All
-}
-
 setup_autostart() {
     if [[ -f /etc/xdg/autostart/org.fcitx.Fcitx5.desktop || -f "${AUTOSTART_FILE}" ]]; then
         return
@@ -334,11 +291,6 @@ uninstall() {
         warn "Khong thay ${manifest}: VnKey chua duoc cai bang script nay"
     fi
     local f
-    if [[ -f "${STATE_DIR}/ibus-masked" ]]; then
-        systemctl --user unmask "${GNOME_IBUS_UNIT}" >/dev/null 2>&1 || true
-        info "Bat lai IBus tu chay cua GNOME"
-    fi
-    rm -rf "${STATE_DIR}"
     for f in "${ENV_FILE}" "${AUTOSTART_FILE}"; do
         if [[ -f "${f}" ]] && grep -qxF "${MARKER}" "${f}"; then
             rm -f "${f}"
@@ -369,17 +321,15 @@ install_vnkey() {
     build_and_install
     setup_environment
     setup_autostart
-    disable_gnome_ibus
 
     stop_fcitx5
-    setup_fcitx_behavior
     if add_vnkey_to_profile "${PROFILE}"; then
         info "Da them VnKey vao danh sach bo go"
     fi
     start_fcitx5
 
     echo
-    info "Xong! Tieng Viet da bat san (go Telex: Vieetj -> Việt). Nhan Ctrl+Space de chuyen tieng Anh/Viet."
+    info "Xong! Nhan Ctrl+Space de bat/tat tieng Viet (go Telex: Vieetj -> Việt)."
     if ((NEED_RELOGIN)); then
         warn "Lan dau cai: hay DANG XUAT roi dang nhap lai de app nhan bien moi truong moi."
     fi
