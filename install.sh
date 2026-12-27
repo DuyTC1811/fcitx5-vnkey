@@ -1,0 +1,378 @@
+#!/usr/bin/env bash
+# install.sh — Cai dat bo go tieng Viet VnKey cho nguoi dung cuoi, chay xong la go duoc.
+#
+# Cai bang mot lenh (khong can clone truoc):
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash -s -- --update
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash -s -- --uninstall
+# Hoac trong thu muc ma nguon:
+#   ./install.sh              cai dat (hoi mat khau sudo khi can)
+#   ./install.sh --update     lay ma nguon moi nhat, build va cai lai
+#   ./install.sh --uninstall  go cai dat
+#
+# Viec script lam:
+#   1. Cai Fcitx5 + git + cong cu build theo distro (Debian/Ubuntu, Fedora, Arch)
+#   2. Lay ma nguon (dung thu muc chua script, hoac clone ve ~/.cache/fcitx5-vnkey),
+#      build VnKey ban Release va cai vao /usr
+#   3. Dat bien moi truong cho Fcitx5 (neu chua co) va cho Fcitx5 tu chay khi dang nhap
+#   4. Them VnKey vao danh sach bo go cua Fcitx5, roi khoi dong lai Fcitx5
+set -euo pipefail
+
+# Ca script nam trong cac ham, chi chay o dong cuoi: tai qua curl bi dut giua chung thi khong chay gi.
+REPO_URL="${VNKEY_REPO:-https://github.com/DuyTC1811/fcitx5-vnkey.git}"
+REPO_REF="${VNKEY_REF:-main}"
+SOURCE_CACHE="${XDG_CACHE_HOME:-${HOME}/.cache}/fcitx5-vnkey"
+ROOT=""      # thu muc ma nguon, xac dinh trong main()
+BUILD_DIR="" # ${ROOT}/build-release
+PREFIX="/usr"
+MANIFEST_DIR="${PREFIX}/share/fcitx5-vnkey"
+MARKER="# Tao boi fcitx5-vnkey install.sh"
+
+CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
+PROFILE="${CONFIG_HOME}/fcitx5/profile"
+ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-vnkey.conf"
+AUTOSTART_FILE="${CONFIG_HOME}/autostart/org.fcitx.Fcitx5.desktop"
+
+info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*" >&2; }
+die() {
+    printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+# ---------------------------------------------------------------------------
+# 1. GOI PHU THUOC
+# ---------------------------------------------------------------------------
+detect_distro() {
+    local id="" like=""
+    if [[ -r /etc/os-release ]]; then
+        # shellcheck disable=SC1091
+        id="$(. /etc/os-release && echo "${ID:-}")"
+        like="$(. /etc/os-release && echo "${ID_LIKE:-}")"
+    fi
+    case " ${id} ${like} " in
+        *" debian "* | *" ubuntu "*) echo debian ;;
+        *" fedora "* | *" rhel "*) echo fedora ;;
+        *" arch "*) echo arch ;;
+        *) echo unknown ;;
+    esac
+}
+
+install_deps() {
+    local distro
+    distro="$(detect_distro)"
+    info "Cai Fcitx5 va cong cu build (${distro})..."
+    case "${distro}" in
+        debian)
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends \
+                fcitx5 fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-qt5 \
+                git ca-certificates cmake g++ pkg-config libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev
+            # Khong co tren ban cu: cai rieng, thieu thi bo qua
+            local pkg
+            for pkg in fcitx5-frontend-gtk4 fcitx5-frontend-qt6; do
+                sudo apt-get install -y --no-install-recommends "${pkg}" >/dev/null 2>&1 ||
+                    warn "Khong cai duoc ${pkg} (bo qua)"
+            done
+            ;;
+        fedora)
+            sudo dnf install -y fcitx5 fcitx5-gtk fcitx5-qt fcitx5-configtool fcitx5-devel git cmake gcc-c++
+            ;;
+        arch)
+            sudo pacman -S --needed --noconfirm fcitx5 fcitx5-gtk fcitx5-qt fcitx5-configtool git cmake gcc
+            ;;
+        *)
+            die "Distro chua duoc ho tro. Hay tu cai: fcitx5, goi -dev/-devel cua fcitx5, cmake, g++ >= 13; roi chay lai voi SKIP_DEPS=1"
+            ;;
+    esac
+}
+
+check_compiler() {
+    local cxx="${CXX:-g++}"
+    command -v "${cxx}" >/dev/null 2>&1 || die "Khong tim thay ${cxx}"
+    local major
+    major="$("${cxx}" -dumpversion | cut -d. -f1)"
+    if ((major < 13)); then
+        die "Can g++ >= 13 (C++23), may ban co ${cxx} ${major}. Ubuntu 22.04: cai g++-13 tu PPA ubuntu-toolchain-r/test roi chay lai voi CXX=g++-13"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# 2. MA NGUON + BUILD + CAI
+# ---------------------------------------------------------------------------
+# Chay ./install.sh trong repo -> dung luon thu muc do. Chay qua curl | bash -> khong co file
+# script tren dia, phai clone repo ve.
+local_source_dir() {
+    local self="${BASH_SOURCE[0]:-}"
+    [[ -n "${self}" && -f "${self}" ]] || return 1
+    local dir
+    dir="$(cd "$(dirname "${self}")" && pwd)"
+    [[ -f "${dir}/CMakeLists.txt" && -d "${dir}/core" && -d "${dir}/addon" ]] || return 1
+    echo "${dir}"
+}
+
+fetch_source() {
+    command -v git >/dev/null 2>&1 || die "Can git de tai ma nguon"
+    if [[ -d "${SOURCE_CACHE}/.git" ]]; then
+        info "Cap nhat ma nguon (${REPO_REF}) trong ${SOURCE_CACHE}..."
+        git -C "${SOURCE_CACHE}" fetch --quiet --depth 1 origin "${REPO_REF}"
+        git -C "${SOURCE_CACHE}" checkout --quiet --force FETCH_HEAD
+    else
+        info "Tai ma nguon ${REPO_URL} (${REPO_REF}) ve ${SOURCE_CACHE}..."
+        rm -rf "${SOURCE_CACHE}"
+        mkdir -p "$(dirname "${SOURCE_CACHE}")"
+        git clone --quiet --depth 1 --branch "${REPO_REF}" "${REPO_URL}" "${SOURCE_CACHE}"
+    fi
+}
+
+# Ban clone cua nguoi dung: chi fast-forward, khong de len thay doi chua commit.
+pull_local_source() {
+    if [[ ! -d "${ROOT}/.git" ]]; then
+        warn "${ROOT} khong phai git repo: build lai ma nguon hien co"
+        return
+    fi
+    info "Cap nhat ma nguon trong ${ROOT} (git pull --ff-only)..."
+    git -C "${ROOT}" pull --quiet --ff-only ||
+        die "Khong cap nhat duoc (co thay doi chua commit hoac nhanh da re khac). Hay tu xu ly roi chay lai."
+}
+
+# $1 = "update": lay ban moi nhat truoc khi build.
+resolve_source() {
+    if ROOT="$(local_source_dir)"; then
+        info "Dung ma nguon tai ${ROOT}"
+        if [[ "${1:-}" == update ]]; then
+            pull_local_source
+        fi
+    else
+        fetch_source
+        ROOT="${SOURCE_CACHE}"
+    fi
+    BUILD_DIR="${ROOT}/build-release"
+}
+
+build_and_install() {
+    info "Build VnKey..."
+    cmake -S "${ROOT}" -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release -DENABLE_TESTS=OFF \
+        -DCMAKE_INSTALL_PREFIX="${PREFIX}" >/dev/null
+    cmake --build "${BUILD_DIR}" -j"$(nproc)"
+
+    info "Cai vao ${PREFIX} (can sudo)..."
+    sudo cmake --install "${BUILD_DIR}"
+    # Giu danh sach file da cai de --uninstall van chay duoc khi da xoa thu muc build
+    sudo install -Dm644 "${BUILD_DIR}/install_manifest.txt" "${MANIFEST_DIR}/install_manifest.txt"
+    # Ghi lai ban da cai (commit git) de --update bao "cu -> moi"
+    git -C "${ROOT}" rev-parse --short HEAD 2>/dev/null | sudo tee "${MANIFEST_DIR}/version" >/dev/null || true
+}
+
+# ---------------------------------------------------------------------------
+# 3. MOI TRUONG + TU CHAY
+# ---------------------------------------------------------------------------
+# Bien moi truong de app goi Fcitx5. GTK_IM_MODULE chi dat cho X11: tren Wayland
+# GTK di qua giao thuc text-input cua compositor (GNOME/KDE), dat vao de gay loi.
+setup_environment() {
+    if [[ -f "${ENV_FILE}" ]]; then
+        return
+    fi
+    if [[ "${XMODIFIERS:-}" == "@im=fcitx" && "${QT_IM_MODULE:-}" == "fcitx" ]]; then
+        info "Bien moi truong Fcitx5 da co san, khong doi"
+        return
+    fi
+    info "Dat bien moi truong Fcitx5: ${ENV_FILE}"
+    mkdir -p "$(dirname "${ENV_FILE}")"
+    {
+        echo "${MARKER}"
+        echo "XMODIFIERS=@im=fcitx"
+        echo "QT_IM_MODULE=fcitx"
+        echo "SDL_IM_MODULE=fcitx"
+        if [[ "${XDG_SESSION_TYPE:-}" == "x11" ]]; then
+            echo "GTK_IM_MODULE=fcitx"
+        fi
+    } >"${ENV_FILE}"
+    NEED_RELOGIN=1
+}
+
+setup_autostart() {
+    if [[ -f /etc/xdg/autostart/org.fcitx.Fcitx5.desktop || -f "${AUTOSTART_FILE}" ]]; then
+        return
+    fi
+    local src="${PREFIX}/share/applications/org.fcitx.Fcitx5.desktop"
+    if [[ ! -f "${src}" ]]; then
+        warn "Khong thay ${src}: hay tu them Fcitx5 vao danh sach tu chay"
+        return
+    fi
+    info "Cho Fcitx5 tu chay khi dang nhap: ${AUTOSTART_FILE}"
+    mkdir -p "$(dirname "${AUTOSTART_FILE}")"
+    {
+        cat "${src}"
+        echo "${MARKER}"
+    } >"${AUTOSTART_FILE}"
+}
+
+# ---------------------------------------------------------------------------
+# 4. THEM VNKEY VAO DANH SACH BO GO
+# ---------------------------------------------------------------------------
+# Fcitx5 ghi de profile khi thoat -> phai tat Fcitx5 truoc khi sua.
+stop_fcitx5() {
+    if pgrep -x fcitx5 >/dev/null 2>&1; then
+        pkill -x fcitx5 || true
+        local i
+        for i in $(seq 1 50); do
+            pgrep -x fcitx5 >/dev/null 2>&1 || return 0
+            sleep 0.1
+        done
+        warn "Fcitx5 chua tat han"
+    fi
+}
+
+# Them vnkey vao nhom dau tien cua profile; tao profile moi neu chua co.
+add_vnkey_to_profile() {
+    local profile="$1"
+    if [[ -f "${profile}" ]] && grep -qx 'Name=vnkey' "${profile}"; then
+        return 1 # da co
+    fi
+    mkdir -p "$(dirname "${profile}")"
+    if [[ ! -f "${profile}" ]]; then
+        local layout
+        layout="$(detect_layout)"
+        cat >"${profile}" <<EOF
+[Groups/0]
+Name=Default
+Default Layout=${layout}
+DefaultIM=vnkey
+
+[Groups/0/Items/0]
+Name=keyboard-${layout}
+Layout=
+
+[Groups/0/Items/1]
+Name=vnkey
+Layout=
+
+[GroupOrder]
+0=Default
+EOF
+        return 0
+    fi
+    # Chi so tiep theo trong Groups/0 (bo go dau tien la ban phim, giu nguyen)
+    local next
+    next="$(grep -oE '^\[Groups/0/Items/[0-9]+\]' "${profile}" | grep -oE '[0-9]+' | sort -n | tail -1)"
+    next=$((${next:--1} + 1))
+    printf '\n[Groups/0/Items/%d]\nName=vnkey\nLayout=\n' "${next}" >>"${profile}"
+    return 0
+}
+
+detect_layout() {
+    local layout=""
+    if command -v localectl >/dev/null 2>&1; then
+        layout="$(localectl status 2>/dev/null | awk -F': ' '/X11 Layout/ {print $2}' | cut -d, -f1)"
+    fi
+    echo "${layout:-us}"
+}
+
+start_fcitx5() {
+    if [[ -z "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ]]; then
+        warn "Khong o phien do hoa: Fcitx5 se chay o lan dang nhap sau"
+        return
+    fi
+    info "Khoi dong lai Fcitx5..."
+    fcitx5 -d --replace >/dev/null 2>&1 || warn "Khong khoi dong duoc Fcitx5, hay dang xuat roi dang nhap lai"
+}
+
+# ---------------------------------------------------------------------------
+# GO CAI DAT
+# ---------------------------------------------------------------------------
+uninstall() {
+    local manifest="${MANIFEST_DIR}/install_manifest.txt"
+    if [[ -f "${manifest}" ]]; then
+        info "Xoa cac file da cai..."
+        xargs -r -d '\n' sudo rm -f <"${manifest}"
+        sudo rm -rf "${MANIFEST_DIR}"
+    else
+        warn "Khong thay ${manifest}: VnKey chua duoc cai bang script nay"
+    fi
+    local f
+    for f in "${ENV_FILE}" "${AUTOSTART_FILE}"; do
+        if [[ -f "${f}" ]] && grep -qxF "${MARKER}" "${f}"; then
+            rm -f "${f}"
+            info "Da xoa ${f}"
+        fi
+    done
+    if pgrep -x fcitx5 >/dev/null 2>&1; then
+        start_fcitx5
+    fi
+    rm -rf "${SOURCE_CACHE}"
+    info "Da go VnKey. (Muc vnkey trong danh sach bo go cua Fcitx5 se tu bi bo qua.)"
+}
+
+usage() {
+    cat <<'EOF'
+Cach dung: install.sh [--update | --uninstall | --help]
+  (khong tham so)  cai dat VnKey va cau hinh Fcitx5
+  --update         lay ma nguon moi nhat, build va cai lai
+  --uninstall      go cai dat
+EOF
+}
+
+install_vnkey() {
+    NEED_RELOGIN=0
+    [[ "${SKIP_DEPS:-0}" == 1 ]] || install_deps
+    check_compiler
+    resolve_source
+    build_and_install
+    setup_environment
+    setup_autostart
+
+    stop_fcitx5
+    if add_vnkey_to_profile "${PROFILE}"; then
+        info "Da them VnKey vao danh sach bo go"
+    fi
+    start_fcitx5
+
+    echo
+    info "Xong! Nhan Ctrl+Space de bat/tat tieng Viet (go Telex: Vieetj -> Việt)."
+    if ((NEED_RELOGIN)); then
+        warn "Lan dau cai: hay DANG XUAT roi dang nhap lai de app nhan bien moi truong moi."
+    fi
+}
+
+# Da cai roi: khong cai lai goi he thong, khong dong vao cau hinh; chi build ban moi va cai de len.
+update_vnkey() {
+    if [[ ! -f "${MANIFEST_DIR}/install_manifest.txt" ]]; then
+        warn "VnKey chua duoc cai bang script nay: chuyen sang cai dat day du"
+        install_vnkey
+        return
+    fi
+    check_compiler
+    resolve_source update
+    local old_version new_version
+    old_version="$(cat "${MANIFEST_DIR}/version" 2>/dev/null || echo "?")"
+    new_version="$(git -C "${ROOT}" rev-parse --short HEAD 2>/dev/null || echo "?")"
+    build_and_install
+    start_fcitx5
+    echo
+    info "Da cap nhat VnKey: ${old_version} -> ${new_version}"
+}
+
+main() {
+    [[ ${EUID} -ne 0 ]] || die "Dung chay bang sudo/root: script tu hoi sudo khi can (cau hinh cua ban nam trong \$HOME)"
+    [[ $# -le 1 ]] || {
+        usage >&2
+        exit 1
+    }
+    case "${1:-}" in
+        "") install_vnkey ;;
+        --update) update_vnkey ;;
+        --uninstall) uninstall ;;
+        -h | --help) usage ;;
+        *)
+            usage >&2
+            exit 1
+            ;;
+    esac
+}
+
+# Chay khi goi truc tiep (./install.sh) hoac qua pipe (curl | bash: BASH_SOURCE rong);
+# khong chay khi bi `source` (de test tung ham).
+if [[ -z "${BASH_SOURCE[0]:-}" || "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

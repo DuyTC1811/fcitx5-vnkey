@@ -21,7 +21,21 @@ Bộ gõ tiếng Việt (Vietnamese Input Method) cho [Fcitx5](https://github.co
 
 ## Cài đặt
 
-### Debian/Ubuntu (khuyến nghị: dùng gói `.deb`)
+### Cài nhanh (khuyến nghị cho người dùng)
+
+Chỉ cần một lệnh, không phải clone trước:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash
+```
+
+Script tự cài Fcitx5, git và công cụ build (Debian/Ubuntu, Fedora, Arch), tải mã nguồn về `~/.cache/fcitx5-vnkey`, build và cài VnKey, cấu hình để Fcitx5 tự chạy khi đăng nhập, thêm VnKey vào danh sách bộ gõ rồi khởi động lại Fcitx5. Chạy bằng user thường (không `sudo`); script tự hỏi mật khẩu khi cần. Cài lần đầu thì đăng xuất rồi đăng nhập lại một lần. Nhấn `Ctrl+Space` để bật/tắt tiếng Việt.
+
+- Cập nhật bản mới: `curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash -s -- --update`
+- Gỡ cài đặt: `curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash -s -- --uninstall`
+- Đã clone mã nguồn: chạy ngay trong thư mục đó `./install.sh`, `./install.sh --update` (tự `git pull`) hoặc `./install.sh --uninstall`.
+
+### Debian/Ubuntu: đóng gói `.deb`
 
 ```bash
 sudo apt install --no-install-recommends libfcitx5core-dev
@@ -36,7 +50,7 @@ sudo dpkg -i ../fcitx5-vnkey_0.0.1_*.deb
 sudo apt install --no-install-recommends cmake ninja-build libfcitx5core-dev
 
 # Clone và build
-git clone https://github.com/<your-username>/fcitx5-vnkey.git
+git clone https://github.com/DuyTC1811/fcitx5-vnkey.git
 cd fcitx5-vnkey
 cmake -B build -G Ninja -DBUILD_ADDON=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j$(nproc)
