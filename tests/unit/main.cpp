@@ -29,9 +29,9 @@ int main(const int argc, char** argv) {
         std::printf("[%s] %s\n", ok ? " OK " : "FAIL", fullName.c_str());
     }
 
-    std::printf("\n%d test, %d kiem tra, %d test loi\n", ran, test::state().checks, failedTests);
+    std::printf("\n%d TEST, %d KIỂM TRA, %d TEST LỖI\n", ran, test::state().checks, failedTests);
     if (ran == 0) {
-        std::printf("Khong co test nao khop bo loc \"%s\"\n", filter.c_str());
+        std::printf("KHÔNG CÓ TEST NÀO KHỚP BỘ LỌC \"%s\"\n", filter.c_str());
         return 1;
     }
     return failedTests == 0 ? 0 : 1;

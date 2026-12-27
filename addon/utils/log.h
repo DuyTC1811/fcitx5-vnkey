@@ -27,7 +27,7 @@ namespace vnkey {
 
     // Mo ta input context cho log: chuong trinh, frontend (ibus/dbus/wayland/xim...) va
     // cac kha nang quan trong cho go thang.
-    std::string describeInputContext(fcitx::InputContext* ic);
+    std::string describeInputContext(const fcitx::InputContext* ic);
 
     // Ten de doc cua Action thay vi so.
     const char* actionName(engine::Action action);

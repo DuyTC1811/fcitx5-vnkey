@@ -58,9 +58,9 @@ namespace {
             return;
         }
         VNKEY_DEBUG() << "edit xoa=" << edit.backspaces << " chen=\"" << edit.insert << "\" cach="
-                      << (edit.backspaces == 0                ? "chi-commit"
-                          : canDeleteSurrounding(ic)          ? "deleteSurroundingText"
-                                                              : "backspace-gia")
+                      << (edit.backspaces == 0       ? "chi-commit"
+                          : canDeleteSurrounding(ic) ? "deleteSurroundingText"
+                                                     : "backspace-gia")
                       << " " << describeSurrounding(ic);
         InputContextEventBlocker blocker(ic);
         if (edit.backspaces > 0) {
@@ -80,8 +80,7 @@ namespace {
     }
 } // namespace
 
-VnKeyEngine::VnKeyEngine(Instance* instance) :
-    factory_([](InputContext&) { return new VnKeyState(); }) {
+VnKeyEngine::VnKeyEngine(Instance* instance) : factory_([](InputContext&) { return new VnKeyState(); }) {
     instance->inputContextManager().registerProperty("vnkeyState", &factory_);
     VNKEY_INFO() << "Da nap VnKey (Telex, go thang khong gach chan)";
 }
@@ -118,8 +117,8 @@ void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     resumeWordBeforeCursor(ic, *state, key);
     const engine::Result result = state->processor_.process(key);
     const engine::Edit edit = state->output_.apply(result, key);
-    VNKEY_DEBUG() << "key=" << keyEvent.key().toString() << " action=" << vnkey::actionName(result.action)
-                  << " text=\"" << result.text << "\" consume=" << edit.consumeKey;
+    VNKEY_DEBUG() << "key=" << keyEvent.key().toString() << " action=" << vnkey::actionName(result.action) << " text=\""
+                  << result.text << "\" consume=" << edit.consumeKey;
 
     applyEdit(ic, edit);
     if (edit.consumeKey) {

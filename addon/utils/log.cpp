@@ -29,13 +29,13 @@ namespace vnkey {
                engine::toUtf8(std::u32string_view(text).substr(from, cursor - from)) + "\"";
     }
 
-    std::string describeInputContext(fcitx::InputContext* ic) {
+    std::string describeInputContext(const fcitx::InputContext* ic) {
         const auto caps = ic->capabilityFlags();
         const std::string& program = ic->program();
-        return "program=" + (program.empty() ? std::string("(khong ro)") : program) +
+        return "program=" + (program.empty() ? std::string("(KHÔNG RÕ)") : program) +
                " frontend=" + std::string(ic->frontendName()) +
-               " surrounding=" + (caps.test(fcitx::CapabilityFlag::SurroundingText) ? "co" : "khong") +
-               " password=" + (caps.test(fcitx::CapabilityFlag::Password) ? "co" : "khong");
+               " surrounding=" + (caps.test(fcitx::CapabilityFlag::SurroundingText) ? "CÓ" : "KHÔNG") +
+               " password=" + (caps.test(fcitx::CapabilityFlag::Password) ? "CÓ" : "KHÔNG");
     }
 
     const char* actionName(const engine::Action action) {

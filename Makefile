@@ -49,7 +49,7 @@ rebuild: ## Xoa sach roi build + test lai tu dau
 	$(MAKE) test
 
 clean: ## Xoa moi thu muc build
-	rm -rf build build-asan build-check build-release
+	rm -rf build build-asan build-check build-release cmake-build-debug
 
 #mkdir -p build && cd build
 #cmake .. -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release

@@ -13,7 +13,7 @@ TEST(Utf8, EncodesEachByteLength) {
 }
 
 TEST(Utf8, DecodesToCodePoints) {
-    EXPECT_TRUE(fromUtf8("") == U"");
+    EXPECT_TRUE(fromUtf8("").empty());
     EXPECT_TRUE(fromUtf8("Việt") == U"Việt");
     EXPECT_EQ(fromUtf8("Việt").size(), size_t{4});
     EXPECT_TRUE(fromUtf8("\xF0\x9F\x98\x80") == U"😀");
