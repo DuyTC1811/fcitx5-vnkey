@@ -50,6 +50,7 @@ namespace engine {
         switch (result.action) {
             case Action::PASS_THROUGH:
                 shown_.clear();
+                appHandles(key);
                 return {};
 
             case Action::UPDATE_PREEDIT: {
@@ -57,25 +58,44 @@ namespace engine {
                 Edit edit = diffText(shown_, wanted);
                 edit.consumeKey = true;
                 shown_ = std::move(wanted);
+                tail_ = shown_;
                 return preferNaturalKey(std::move(edit), key);
             }
 
             case Action::COMMIT: {
-                Edit edit = diffText(shown_, fromUtf8(result.text));
+                std::u32string committed = fromUtf8(result.text);
+                Edit edit = diffText(shown_, committed);
                 edit.consumeKey = !result.forwardKey;
                 shown_.clear();
-                return edit.consumeKey ? preferNaturalKey(std::move(edit), key) : edit;
+                tail_ = std::move(committed);
+                if (!edit.consumeKey) {
+                    appHandles(key); // Enter/Tab/Backspace... di tiep vao app sau chu vua chot
+                    return edit;
+                }
+                return preferNaturalKey(std::move(edit), key);
             }
         }
         return {};
     }
 
+    void DirectOutput::appHandles(const KeyInput& key) {
+        if (key.special == KeyInput::Special::BACKSPACE && !key.ctrlOrAlt) {
+            if (!tail_.empty()) {
+                tail_.pop_back();
+            }
+            return;
+        }
+        tail_.clear(); // Enter, mui ten, phim tat...: khong biet chac chu truoc con tro nua
+    }
+
     void DirectOutput::reset() {
         shown_.clear();
+        tail_.clear();
     }
 
     void DirectOutput::restore(const std::u32string_view word) {
         shown_ = word;
+        tail_ = word;
     }
 
     namespace {
@@ -100,8 +120,13 @@ namespace engine {
         if (!processor.empty()) {
             return false;
         }
+        // Surrounding text phai khop doan chu bo go biet chac, va tu can nap nam tron trong doan do.
+        const std::u32string& tail = output.knownTail();
+        if (tail.empty() || !textBeforeCursor.ends_with(tail)) {
+            return false;
+        }
         const std::u32string_view word = lastWord(textBeforeCursor);
-        if (word.empty() || !processor.restore(word)) {
+        if (word.empty() || word.size() > tail.size() || !processor.restore(word)) {
             return false;
         }
         output.restore(word);

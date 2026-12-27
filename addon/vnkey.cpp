@@ -5,7 +5,10 @@
 #include <fcitx/inputcontext.h>
 #include <fcitx/surroundingtext.h>
 
+#include "utils/log.h"
+
 using namespace fcitx;
+using vnkey::describeSurrounding;
 
 namespace {
     // Phim Backspace gia PHAI co keycode that: tren GNOME Wayland (frontend IBus) va
@@ -20,13 +23,6 @@ namespace {
         return ic->capabilityFlags().test(CapabilityFlag::SurroundingText) && ic->surroundingText().isValid();
     }
 
-    // GO THANG: khong preedit, chu nam that trong app (khong gach chan).
-    // Xoa phan cu roi commit phan moi. Hai cach xoa:
-    //   - deleteSurroundingText: app xoa + chen trong CUNG mot lan cap nhat -> dung thu tu,
-    //     khong khung. Tren GNOME Wayland, phim gia di vong qua hang doi su kien cua
-    //     compositor nen den SAU chu commit (chu bi du) va gay khung.
-    //   - Backspace gia: chi dung khi app khong ho tro cach tren (terminal...).
-    // InputContextEventBlocker gom cac su kien lai va gui cho app theo dung thu tu.
     // Truoc khi go mot chu cai: nap lai tu ngay truoc con tro (sau Backspace, click chuot...)
     // de van them dau duoc ("viê|" + "tj" -> "việt"). Chi chu cai a-z, khong dau cau/so.
     void resumeWordBeforeCursor(InputContext* ic, VnKeyState& state, const engine::KeyInput& key) {
@@ -36,19 +32,36 @@ namespace {
         }
         const SurroundingText& st = ic->surroundingText();
         if (st.cursor() != st.anchor()) {
+            VNKEY_DEBUG() << "resume bo qua: dang chon chu";
             return; // dang chon chu: go se thay the vung chon
         }
         const std::u32string text = engine::fromUtf8(st.text());
         if (st.cursor() > text.size()) {
+            VNKEY_WARN() << "app bao con tro ngoai doan chu: cursor=" << st.cursor() << " len=" << text.size();
             return;
         }
-        engine::resumeWord(state.processor_, state.output_, std::u32string_view(text).substr(0, st.cursor()));
+        const bool resumed =
+                engine::resumeWord(state.processor_, state.output_, std::u32string_view(text).substr(0, st.cursor()));
+        VNKEY_DEBUG() << "resume=" << resumed << " shown=\"" << engine::toUtf8(state.output_.shown()) << "\" "
+                      << describeSurrounding(ic);
     }
 
+    // GO THANG: khong preedit, chu nam that trong app (khong gach chan).
+    // Xoa phan cu roi commit phan moi. Hai cach xoa:
+    //   - deleteSurroundingText: app xoa + chen trong CUNG mot lan cap nhat -> dung thu tu,
+    //     khong khung. Tren GNOME Wayland, phim gia di vong qua hang doi su kien cua
+    //     compositor nen den SAU chu commit (chu bi du) va gay khung.
+    //   - Backspace gia: chi dung khi app khong ho tro cach tren (terminal...).
+    // InputContextEventBlocker gom cac su kien lai va gui cho app theo dung thu tu.
     void applyEdit(InputContext* ic, const engine::Edit& edit) {
         if (edit.empty()) {
             return;
         }
+        VNKEY_DEBUG() << "edit xoa=" << edit.backspaces << " chen=\"" << edit.insert << "\" cach="
+                      << (edit.backspaces == 0                ? "chi-commit"
+                          : canDeleteSurrounding(ic)          ? "deleteSurroundingText"
+                                                              : "backspace-gia")
+                      << " " << describeSurrounding(ic);
         InputContextEventBlocker blocker(ic);
         if (edit.backspaces > 0) {
             if (canDeleteSurrounding(ic)) {
@@ -70,20 +83,30 @@ namespace {
 VnKeyEngine::VnKeyEngine(Instance* instance) :
     factory_([](InputContext&) { return new VnKeyState(); }) {
     instance->inputContextManager().registerProperty("vnkeyState", &factory_);
+    VNKEY_INFO() << "Da nap VnKey (Telex, go thang khong gach chan)";
 }
 
 void VnKeyEngine::activate(const InputMethodEntry&, InputContextEvent& event) {
+    VNKEY_DEBUG() << "activate " << vnkey::describeInputContext(event.inputContext());
     event.inputContext()->propertyFor(&factory_)->reset();
 }
 
 // Doi focus / click chuot / doi bo go: chu da nam trong app nen khong mat gi,
 // chi can quen tu dang go de khong xoa nham cho khac.
 void VnKeyEngine::reset(const InputMethodEntry&, InputContextEvent& event) {
+    VNKEY_DEBUG() << "reset event=" << static_cast<int>(event.type()) << " shown=\""
+                  << engine::toUtf8(event.inputContext()->propertyFor(&factory_)->output_.shown()) << "\"";
     event.inputContext()->propertyFor(&factory_)->reset();
 }
 
 void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     if (keyEvent.isRelease()) {
+        return;
+    }
+
+    // Nhan rieng Shift/Ctrl/Alt/Super/CapsLock: khong lam gi, giu nguyen tu dang go
+    // (go "D", nha Shift, nhan lai Shift roi go "Doongf" van ra "Đồng").
+    if (keyEvent.key().isModifier()) {
         return;
     }
 
@@ -95,6 +118,8 @@ void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     resumeWordBeforeCursor(ic, *state, key);
     const engine::Result result = state->processor_.process(key);
     const engine::Edit edit = state->output_.apply(result, key);
+    VNKEY_DEBUG() << "key=" << keyEvent.key().toString() << " action=" << vnkey::actionName(result.action)
+                  << " text=\"" << result.text << "\" consume=" << edit.consumeKey;
 
     applyEdit(ic, edit);
     if (edit.consumeKey) {

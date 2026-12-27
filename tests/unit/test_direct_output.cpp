@@ -5,6 +5,8 @@ using engine::Action;
 using engine::diffText;
 using engine::DirectOutput;
 using engine::Edit;
+using engine::InputProcessor;
+using engine::makeTelex;
 using engine::Result;
 using test::Session;
 using test::typed;
@@ -161,6 +163,21 @@ TEST(Typing, NoResumeAfterSpaceOrPunctuation) {
     EXPECT_EQ(typed("Vieet s"), std::string("Viêt s"));
 }
 
+TEST(Typing, LaggingSurroundingTextNeverCorruptsText) {
+    // LibreOffice Writer bao chu truoc con tro cham mot phim: sau "Cộng " van bao "Cộng".
+    // Bo go khong duoc nap lai "Cộng" roi xoa mat dau cach (loi "Coongjh").
+    Session s(test::App::LaggingSurroundingText);
+    s.type("Coongj hoaf xax hooij<ENTER>Vieetj Nam");
+    EXPECT_EQ(s.screen(), std::string("Cộng hoà xã hội\nViệt Nam"));
+}
+
+TEST(Typing, LaggingSurroundingTextSkipsResumeAfterBackspace) {
+    // Surrounding text cu (con "t") khong khop chu bo go biet -> khong nap lai, go tu moi.
+    Session s(test::App::LaggingSurroundingText);
+    s.type("Vieet<BS>tj");
+    EXPECT_EQ(s.screen(), std::string("Viêtj"));
+}
+
 TEST(Typing, TerminalCannotResumeWord) {
     // Terminal khong gui surrounding text: sau Backspace bo go khong biet tu truoc.
     Session s(test::App::Terminal);
@@ -204,4 +221,33 @@ TEST(Typing, FocusLossNeverDeletesOldWord) {
     s.focusLost();
     s.type("as");
     EXPECT_EQ(s.screen(), std::string("Việtá"));
+}
+
+// ---- Doan chu bo go biet chac truoc con tro (kiem tra surrounding text) ----
+
+TEST(KnownTail, FollowsWordCommitAndBackspace) {
+    Session s;
+    s.type("Vieetj");
+    EXPECT_TRUE(s.output().knownTail() == U"Việt");
+    s.type(" ");
+    EXPECT_TRUE(s.output().knownTail() == U"Việt ");
+    s.type("<BS><BS>");
+    EXPECT_TRUE(s.output().knownTail() == U"Việ");
+}
+
+TEST(KnownTail, ForgetsAfterEnterOrArrow) {
+    for (const char* key: {"<ENTER>", "<LEFT>", "<C-s>"}) {
+        SCOPED_INFO(key);
+        Session s;
+        s.type(std::string("Vieetj") + key);
+        EXPECT_TRUE(s.output().knownTail().empty());
+    }
+}
+
+TEST(ResumeWord, RefusesStaleSurroundingText) {
+    InputProcessor p(makeTelex());
+    DirectOutput out;
+    (void) out.apply(Result{.action = Action::COMMIT, .text = "Cộng ", .forwardKey = false}, key(" "));
+    EXPECT_FALSE(engine::resumeWord(p, out, U"Cộng")); // app chua cap nhat dau cach
+    EXPECT_TRUE(p.empty());
 }

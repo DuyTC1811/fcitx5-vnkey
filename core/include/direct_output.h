@@ -46,14 +46,27 @@ namespace engine {
             return shown_;
         }
 
+        // Doan chu ngay truoc con tro ma bo go BIET CHAC (do chinh no dua vao app): tu dang go,
+        // tu vua chot kem dau cach, tru di cac ky tu Backspace da xoa. Rong khi khong biet
+        // (Enter, phim mui ten, phim tat...). Dung de kiem tra surrounding text cua app con moi.
+        [[nodiscard]] const std::u32string& knownTail() const {
+            return tail_;
+        }
+
     private:
+        // App tu xu ly phim goc: cap nhat doan chu da biet theo phim do.
+        void appHandles(const KeyInput& key);
+
         std::u32string shown_;
+        std::u32string tail_;
     };
 
     // Tu (chu cai Latin/tieng Viet) nam sat ngay truoc con tro; rong neu khong co hoac qua dai.
     [[nodiscard]] std::u32string_view lastWord(std::u32string_view textBeforeCursor);
 
     // Nap lai tu ngay truoc con tro de go tiep: "viê|" + "tj" -> "việt".
-    // Chi chay khi bo go dang khong go tu nao. true neu da nap.
+    // Chi chay khi bo go dang khong go tu nao, VA chu truoc con tro app bao khop voi
+    // knownTail(): app gui surrounding text cu (LibreOffice cham vai phim) thi bo qua,
+    // khong nap nham tu cu roi xoa mat chu. true neu da nap.
     bool resumeWord(InputProcessor& processor, DirectOutput& output, std::u32string_view textBeforeCursor);
 } // namespace engine

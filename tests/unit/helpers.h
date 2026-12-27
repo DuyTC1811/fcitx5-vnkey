@@ -137,6 +137,7 @@ namespace test {
     // ------------------------------------------------------------------------
     enum class App {
         SurroundingText, // o nhap GTK/Qt, trinh duyet: bo go doc duoc chu truoc con tro
+        LaggingSurroundingText, // LibreOffice Writer: surrounding text cham MOT phim
         Terminal, // khong surrounding text
     };
 
@@ -149,9 +150,12 @@ namespace test {
             for (const KeyInput& k: parseKeys(script)) {
                 // Nhu addon: truoc chu cai, nap lai tu ngay truoc con tro (neu app ho tro).
                 const bool latinLetter = (k.ch >= U'a' && k.ch <= U'z') || (k.ch >= U'A' && k.ch <= U'Z');
-                if (app_kind_ == App::SurroundingText && latinLetter && !k.ctrlOrAlt) {
-                    engine::resumeWord(processor_, output_, app_.text());
+                if (app_kind_ != App::Terminal && latinLetter && !k.ctrlOrAlt) {
+                    const std::u32string& surrounding =
+                            app_kind_ == App::LaggingSurroundingText ? textBeforeLastKey_ : app_.text();
+                    engine::resumeWord(processor_, output_, surrounding);
                 }
+                textBeforeLastKey_ = app_.text();
                 lastResult_ = processor_.process(k);
                 lastEdit_ = output_.apply(lastResult_, k);
                 app_.erase(lastEdit_.backspaces);
@@ -175,6 +179,10 @@ namespace test {
             return engine::toUtf8(app_.text());
         }
 
+        [[nodiscard]] const engine::DirectOutput& output() const {
+            return output_;
+        }
+
         [[nodiscard]] const engine::Edit& lastEdit() const {
             return lastEdit_;
         }
@@ -188,6 +196,7 @@ namespace test {
         engine::InputProcessor processor_;
         engine::DirectOutput output_;
         FakeApp app_;
+        std::u32string textBeforeLastKey_; // surrounding text ma app "cham" bao cho bo go
         engine::Edit lastEdit_;
         engine::Result lastResult_;
     };

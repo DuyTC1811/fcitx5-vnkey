@@ -9,6 +9,8 @@ add_library(vnkey MODULE
         vnkey.h
         keymap.cpp
         keymap.h
+        utils/log.cpp
+        utils/log.h
 )
 
 # Ép tên output thành "libvnkey.so" khớp với Library=libvnkey trong .conf.
@@ -22,7 +24,10 @@ target_link_libraries(vnkey
 
 target_compile_features(vnkey PRIVATE cxx_std_23)
 
-target_include_directories(vnkey PRIVATE "${CMAKE_SOURCE_DIR}/core/include")
+target_include_directories(vnkey PRIVATE
+        "${CMAKE_SOURCE_DIR}/core/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}"   # #include "utils/log.h"
+)
 
 # ---- Install ----
 # 1. Plugin .so -> /usr/lib/<arch>/fcitx5/
