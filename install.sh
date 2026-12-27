@@ -209,21 +209,29 @@ disable_gnome_ibus() {
     touch "${STATE_DIR}/ibus-masked"
 }
 
-# Mac dinh Fcitx5 nho bat/tat RIENG tung cua so: cua so moi luon o tieng Anh, va GNOME
-# khong hien bieu tuong nen nguoi dung tuong bo go luc chay luc khong.
-# Dung chung trang thai cho moi cua so: bat Ctrl+Space mot lan la dung o moi app.
-# Goi khi Fcitx5 da tat (no ghi de file cau hinh khi thoat). Khong doi neu nguoi dung da tu chon.
-setup_share_input_state() {
-    if [[ -f "${FCITX_CONFIG}" ]] && grep -q '^ShareInputState=' "${FCITX_CONFIG}"; then
+# Dat mot tuy chon trong muc [Behavior] cua cau hinh Fcitx5, neu nguoi dung chua tu chon.
+set_fcitx_behavior() {
+    local key="$1" value="$2"
+    if [[ -f "${FCITX_CONFIG}" ]] && grep -q "^${key}=" "${FCITX_CONFIG}"; then
         return 0
     fi
-    info "Dung chung trang thai bat/tat tieng Viet cho moi cua so"
     mkdir -p "$(dirname "${FCITX_CONFIG}")"
     if [[ -f "${FCITX_CONFIG}" ]] && grep -qx '\[Behavior\]' "${FCITX_CONFIG}"; then
-        sed -i '/^\[Behavior\]$/a ShareInputState=All' "${FCITX_CONFIG}"
+        sed -i "/^\[Behavior\]\$/a ${key}=${value}" "${FCITX_CONFIG}"
     else
-        printf '\n[Behavior]\nShareInputState=All\n' >>"${FCITX_CONFIG}"
+        printf '\n[Behavior]\n%s=%s\n' "${key}" "${value}" >>"${FCITX_CONFIG}"
     fi
+}
+
+# Mac dinh Fcitx5 de bo go TAT o moi cua so moi va moi lan khoi dong lai, nho rieng
+# tung cua so; GNOME lai khong hien bieu tuong -> nguoi dung tuong bo go luc chay luc khong.
+#   ActiveByDefault=True : cua so moi bat san tieng Viet (Ctrl+Space de sang tieng Anh)
+#   ShareInputState=All  : bat/tat mot lan la ap dung cho moi cua so
+# Goi khi Fcitx5 da tat (no ghi de file cau hinh khi thoat). Khong doi gia tri nguoi dung da chon.
+setup_fcitx_behavior() {
+    info "Bat san tieng Viet cho moi cua so"
+    set_fcitx_behavior ActiveByDefault True
+    set_fcitx_behavior ShareInputState All
 }
 
 setup_autostart() {
@@ -364,14 +372,14 @@ install_vnkey() {
     disable_gnome_ibus
 
     stop_fcitx5
-    setup_share_input_state
+    setup_fcitx_behavior
     if add_vnkey_to_profile "${PROFILE}"; then
         info "Da them VnKey vao danh sach bo go"
     fi
     start_fcitx5
 
     echo
-    info "Xong! Nhan Ctrl+Space de bat/tat tieng Viet (go Telex: Vieetj -> Việt)."
+    info "Xong! Tieng Viet da bat san (go Telex: Vieetj -> Việt). Nhan Ctrl+Space de chuyen tieng Anh/Viet."
     if ((NEED_RELOGIN)); then
         warn "Lan dau cai: hay DANG XUAT roi dang nhap lai de app nhan bien moi truong moi."
     fi
