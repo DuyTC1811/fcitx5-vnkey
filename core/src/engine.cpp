@@ -38,8 +38,8 @@ namespace engine {
         size_t i = 0;
         while (i < s.size()) {
             const auto lead = static_cast<unsigned char>(s[i]);
-            size_t len = 0;
-            char32_t cp = 0;
+            size_t len;
+            char32_t cp;
             if (lead < 0x80) {
                 len = 1;
                 cp = lead;

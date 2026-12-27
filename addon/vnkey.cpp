@@ -32,18 +32,19 @@ namespace {
         }
         const SurroundingText& st = ic->surroundingText();
         if (st.cursor() != st.anchor()) {
-            VNKEY_DEBUG() << "resume bo qua: dang chon chu";
+            VNKEY_DEBUG() << "   ↳ NẠP-LẠI  BỎ-QUA = ĐANG-CHỌN-CHỮ";
             return; // dang chon chu: go se thay the vung chon
         }
         const std::u32string text = engine::fromUtf8(st.text());
         if (st.cursor() > text.size()) {
-            VNKEY_WARN() << "app bao con tro ngoai doan chu: cursor=" << st.cursor() << " len=" << text.size();
+            VNKEY_WARN() << "   ↳ NẠP-LẠI  LỖI = CON-TRỎ-NGOÀI-ĐOẠN-CHỮ  CON-TRỎ = " << st.cursor()
+                         << "  ĐỘ-DÀI = " << text.size();
             return;
         }
         const bool resumed =
                 engine::resumeWord(state.processor_, state.output_, std::u32string_view(text).substr(0, st.cursor()));
-        VNKEY_DEBUG() << "resume=" << resumed << " shown=\"" << engine::toUtf8(state.output_.shown()) << "\" "
-                      << describeSurrounding(ic);
+        VNKEY_DEBUG() << "   ↳ NẠP-LẠI  KẾT-QUẢ = " << vnkey::yesNo(resumed) << "  ĐANG-HIỆN = \""
+                      << engine::toUtf8(state.output_.shown()) << "\"  " << describeSurrounding(ic);
     }
 
     // GO THANG: khong preedit, chu nam that trong app (khong gach chan).
@@ -57,11 +58,11 @@ namespace {
         if (edit.empty()) {
             return;
         }
-        VNKEY_DEBUG() << "edit xoa=" << edit.backspaces << " chen=\"" << edit.insert << "\" cach="
-                      << (edit.backspaces == 0       ? "chi-commit"
-                          : canDeleteSurrounding(ic) ? "deleteSurroundingText"
-                                                     : "backspace-gia")
-                      << " " << describeSurrounding(ic);
+        VNKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << edit.backspaces << "  CHÈN = \"" << edit.insert << "\"  CÁCH = "
+                      << (edit.backspaces == 0       ? "CHỈ-CHÈN"
+                          : canDeleteSurrounding(ic) ? "XOÁ-TRỰC-TIẾP"
+                                                     : "BACKSPACE-GIẢ")
+                      << "  " << describeSurrounding(ic);
         InputContextEventBlocker blocker(ic);
         if (edit.backspaces > 0) {
             if (canDeleteSurrounding(ic)) {
@@ -82,18 +83,18 @@ namespace {
 
 VnKeyEngine::VnKeyEngine(Instance* instance) : factory_([](InputContext&) { return new VnKeyState(); }) {
     instance->inputContextManager().registerProperty("vnkeyState", &factory_);
-    VNKEY_INFO() << "Da nap VnKey (Telex, go thang khong gach chan)";
+    VNKEY_INFO() << "[KHỞI-ĐỘNG] ĐÃ-NẠP = VNKEY  KIỂU-GÕ = TELEX  HIỂN-THỊ = GÕ-THẲNG";
 }
 
 void VnKeyEngine::activate(const InputMethodEntry&, InputContextEvent& event) {
-    VNKEY_DEBUG() << "activate " << vnkey::describeInputContext(event.inputContext());
+    VNKEY_DEBUG() << "[KÍCH-HOẠT] " << vnkey::describeInputContext(event.inputContext());
     event.inputContext()->propertyFor(&factory_)->reset();
 }
 
 // Doi focus / click chuot / doi bo go: chu da nam trong app nen khong mat gi,
 // chi can quen tu dang go de khong xoa nham cho khac.
 void VnKeyEngine::reset(const InputMethodEntry&, InputContextEvent& event) {
-    VNKEY_DEBUG() << "reset event=" << static_cast<int>(event.type()) << " shown=\""
+    VNKEY_DEBUG() << "[ĐẶT-LẠI] SỰ-KIỆN = " << vnkey::eventName(event.type()) << "  ĐANG-HIỆN = \""
                   << engine::toUtf8(event.inputContext()->propertyFor(&factory_)->output_.shown()) << "\"";
     event.inputContext()->propertyFor(&factory_)->reset();
 }
@@ -112,13 +113,16 @@ void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     auto* ic = keyEvent.inputContext();
     auto* state = ic->propertyFor(&factory_);
 
+    // Log theo nhom: dong [PHÍM] roi cac dong "↳" la nhung gi xay ra voi phim do.
+    VNKEY_DEBUG() << "[PHÍM] " << keyEvent.key().toString();
+
     // Ranh gioi addon -> core: dich phim Fcitx5 sang kieu thuan cua core.
     const engine::KeyInput key = toKeyInput(keyEvent.key());
     resumeWordBeforeCursor(ic, *state, key);
     const engine::Result result = state->processor_.process(key);
     const engine::Edit edit = state->output_.apply(result, key);
-    VNKEY_DEBUG() << "key=" << keyEvent.key().toString() << " action=" << vnkey::actionName(result.action) << " text=\""
-                  << result.text << "\" consume=" << edit.consumeKey;
+    VNKEY_DEBUG() << "   ↳ XỬ-LÝ    " << vnkey::actionName(result.action) << "  CHỮ = \"" << result.text
+                  << "\"  NUỐT-PHÍM = " << vnkey::yesNo(edit.consumeKey);
 
     applyEdit(ic, edit);
     if (edit.consumeKey) {

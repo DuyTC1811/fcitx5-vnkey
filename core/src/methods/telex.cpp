@@ -83,10 +83,10 @@ namespace engine {
 
                     case U'o': // oo -> ô
                         if (contains(cur.vowel, U'ô')) {
-                            return Transform{Transform::Kind::CANCEL_MARK, MARK_CIRCUMFLEX};
+                            return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_CIRCUMFLEX};
                         }
                         if (endsWith(cur.vowel, U'o')) {
-                            return Transform{Transform::Kind::MARK, MARK_CIRCUMFLEX};
+                            return Transform{.kind = Transform::Kind::MARK, .value = MARK_CIRCUMFLEX};
                         }
                         break;
 

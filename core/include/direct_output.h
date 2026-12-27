@@ -9,7 +9,7 @@ namespace engine {
     // MỘT LẦN SỬA VĂN BẢN TRONG APP: xoá `backspaces` ký tự trước con trỏ, rồi chèn `insert`.
     struct Edit {
         int backspaces = 0;
-        std::string insert; // UTF-8
+        std::string insert;      // UTF-8
         bool consumeKey = false; // true: bộ gõ nuốt phím gốc; false: app nhận phím gốc
 
         [[nodiscard]] bool empty() const {

@@ -8,13 +8,17 @@
 NPROC   := $(shell nproc)
 PREFIX  ?= /usr
 
+# Log debug: thu muc rieng cua user trong RAM (tmpfs, quyen 700), tu mat khi dang xuat/khoi dong lai.
+LOG_DIR  := $(or $(XDG_RUNTIME_DIR),/tmp)/fcitx5-vnkey
+LOG_FILE := $(LOG_DIR)/vnkey.log
+
 .DEFAULT_GOAL := all
-.PHONY: all help build test asan check release install restart rebuild clean
+.PHONY: all help build test asan check release install restart log log-off rebuild clean
 
 all: test ## Mac dinh: build core + chay test
 
 help: ## Liet ke cac lenh
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
 
 build: ## Build core + test (Debug, khong addon)
 	cmake -B build -DBUILD_ADDON=OFF -DCMAKE_BUILD_TYPE=Debug
@@ -43,6 +47,19 @@ install: release ## Cai addon vao he thong (can sudo), sau do chay `make restart
 
 restart: ## Khoi dong lai Fcitx5 de nap addon vua cai
 	fcitx5 -rd
+
+# Log ghi MOI chu ban go (ca mat khau neu app khong bao o mat khau) -> nho `make log-off`.
+log: ## Khoi dong lai Fcitx5 co log debug VnKey va xem truc tiep (Ctrl+C: thoi xem, log van ghi)
+	@mkdir -p -m 700 $(LOG_DIR)
+	@umask 077; setsid fcitx5 -r --verbose=vnkey=5 > $(LOG_FILE) 2>&1 < /dev/null &
+	@sleep 1
+	@echo "Log: $(LOG_FILE)  (trong RAM, tu xoa khi khoi dong lai). Tat log: make log-off"
+	@tail -n +1 -f $(LOG_FILE) | addon/utils/vnkey-log.sh
+
+log-off: ## Tat log debug (khoi dong lai Fcitx5 binh thuong) va xoa file log
+	fcitx5 -rd
+	@rm -rf $(LOG_DIR)
+	@echo "Da tat log va xoa $(LOG_DIR)"
 
 rebuild: ## Xoa sach roi build + test lai tu dau
 	$(MAKE) clean

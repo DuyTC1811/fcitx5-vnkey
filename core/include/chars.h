@@ -26,7 +26,7 @@ namespace engine {
                 break;
         }
         if (c >= 0x1EA0 && c <= 0x1EF9) {
-            return (c % 2 == 0) ? c + 1 : c;
+            return c % 2 == 0 ? c + 1 : c;
         }
         return c;
     }
