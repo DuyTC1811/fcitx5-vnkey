@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <ranges>
+#include <string_view>
 
 #include "chars.h"
 #include "input_method.h"
@@ -11,6 +13,20 @@ namespace engine {
 
         bool endsWith(const std::u32string& s, const char32_t c) {
             return !s.empty() && s.back() == c;
+        }
+
+        // aa/ee/oo -> â/ê/ô KHI CHỮ CÙNG LOẠI KHÔNG DÙNG CUỐI VĂN: "hoi" + o -> "hôi" (hoijo -> hội),
+        // "cau" + a -> "câu", "kieu" + e -> "kiêu". CHỈ NHẬN KHI KẾT QUẢ LÀ VAN TIẾNG VIỆT CÓ DẤU MŨ,
+        // de "hoa" + o KHÔNG THÀNH "hôa".
+        bool circumflexReachesBack(const std::u32string& vowel, const char32_t letter) {
+            static constexpr std::u32string_view keyVowels[] = {U"âu", U"ây", U"êu", U"iêu", U"yêu", U"ôi", U"uôi"};
+            const size_t pos = vowel.rfind(letter);
+            if (pos == std::u32string::npos) {
+                return false;
+            }
+            std::u32string marked = vowel;
+            marked[pos] = letter == U'a' ? U'â' : letter == U'e' ? U'ê' : U'ô';
+            return std::ranges::contains(keyVowels, std::u32string_view(marked));
         }
 
         class Telex final : public InputMethodDef {
@@ -67,7 +83,7 @@ namespace engine {
                         if (contains(cur.vowel, U'â')) {
                             return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_CIRCUMFLEX};
                         }
-                        if (endsWith(cur.vowel, U'a')) {
+                        if (endsWith(cur.vowel, U'a') || circumflexReachesBack(cur.vowel, U'a')) {
                             return Transform{.kind = Transform::Kind::MARK, .value = MARK_CIRCUMFLEX};
                         }
                         break;
@@ -76,7 +92,7 @@ namespace engine {
                         if (contains(cur.vowel, U'ê')) {
                             return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_CIRCUMFLEX};
                         }
-                        if (endsWith(cur.vowel, U'e')) {
+                        if (endsWith(cur.vowel, U'e') || circumflexReachesBack(cur.vowel, U'e')) {
                             return Transform{.kind = Transform::Kind::MARK, .value = MARK_CIRCUMFLEX};
                         }
                         break;
@@ -85,7 +101,7 @@ namespace engine {
                         if (contains(cur.vowel, U'ô')) {
                             return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_CIRCUMFLEX};
                         }
-                        if (endsWith(cur.vowel, U'o')) {
+                        if (endsWith(cur.vowel, U'o') || circumflexReachesBack(cur.vowel, U'o')) {
                             return Transform{.kind = Transform::Kind::MARK, .value = MARK_CIRCUMFLEX};
                         }
                         break;
