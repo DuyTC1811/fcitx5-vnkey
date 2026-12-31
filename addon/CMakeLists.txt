@@ -9,6 +9,7 @@ add_library(vnkey MODULE
         vnkey.h
         keymap.cpp
         keymap.h
+        utils/client_route.h
         utils/log.cpp
         utils/log.h
 )

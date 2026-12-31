@@ -21,6 +21,13 @@ public:
         output_.reset();
     }
 
+    // App tu goi reset (khong phai mat focus): quen tu dang go, giu doan chu da biet de
+    // phim sau nap lai tu tu surrounding text.
+    void forgetWord() {
+        processor_.reset();
+        output_.forgetWord();
+    }
+
     engine::InputProcessor processor_;
     engine::DirectOutput output_; // go thang bang backspace gia: nho chu da dua vao app
 };

@@ -93,6 +93,10 @@ namespace engine {
         tail_.clear();
     }
 
+    void DirectOutput::forgetWord() {
+        shown_.clear();
+    }
+
     void DirectOutput::restore(const std::u32string_view word) {
         shown_ = word;
         tail_ = word;

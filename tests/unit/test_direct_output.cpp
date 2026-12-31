@@ -244,6 +244,25 @@ TEST(KnownTail, ForgetsAfterEnterOrArrow) {
     }
 }
 
+TEST(ResumeWord, SurvivesAppResetAfterEveryKey) {
+    // Firefox (module GTK cua Fcitx5) goi reset ngay sau moi phim no tu xu ly.
+    Session s;
+    for (const char ch: std::string_view("coongj hoaf xax hooij")) {
+        s.type(std::string(1, ch));
+        s.appReset();
+    }
+    EXPECT_EQ(s.screen(), std::string("cộng hoà xã hội"));
+}
+
+TEST(ResumeWord, AppResetInTerminalNeverDeletesOldWord) {
+    // Khong co surrounding text thi khong nap lai duoc: chi duoc go tiep, khong xoa chu cu.
+    Session s(test::App::Terminal);
+    s.type("Vieetj");
+    s.appReset();
+    s.type("as");
+    EXPECT_EQ(s.screen(), std::string("Việtá"));
+}
+
 TEST(ResumeWord, RefusesStaleSurroundingText) {
     InputProcessor p(makeTelex());
     DirectOutput out;

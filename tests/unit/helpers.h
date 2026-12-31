@@ -175,6 +175,12 @@ namespace test {
             output_.reset();
         }
 
+        // App tu goi reset giua chung tu (Firefox: sau moi phim no tu xu ly).
+        void appReset() {
+            processor_.reset();
+            output_.forgetWord();
+        }
+
         [[nodiscard]] std::string screen() const {
             return engine::toUtf8(app_.text());
         }

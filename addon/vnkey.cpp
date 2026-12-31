@@ -1,10 +1,15 @@
 #include "vnkey.h"
 #include "keymap.h"
 
+#include <optional>
+#include <set>
+#include <string>
+
 #include <fcitx-utils/key.h>
 #include <fcitx/inputcontext.h>
 #include <fcitx/surroundingtext.h>
 
+#include "utils/client_route.h"
 #include "utils/log.h"
 
 using namespace fcitx;
@@ -54,29 +59,134 @@ namespace {
     //     compositor nen den SAU chu commit (chu bi du) va gay khung.
     //   - Backspace gia: chi dung khi app khong ho tro cach tren (terminal...).
     // InputContextEventBlocker gom cac su kien lai va gui cho app theo dung thu tu.
+    //
+    // Frontend xim, va dbus khi app bat KeyEventOrderFix (module GTK/Qt cua Fcitx5), da tu
+    // chan su kien trong luc xu ly phim. Chan them lan nua tren cung IC thi Fcitx5 nem
+    // invalid_argument ("setBlockEventToClient has invalid argument") va abort ca tien trinh:
+    // moi app mat ban phim. Vi vay chi tu chan khi frontend chua chan.
+    bool frontendBlocksEvents(const InputContext* ic) {
+        const std::string_view frontend = ic->frontendName();
+        return frontend == "xim" ||
+               (frontend == "dbus" && ic->capabilityFlags().test(CapabilityFlag::KeyEventOrderFix));
+    }
+
+    // Terminal GTK4 (frontend dbus) khong gui surrounding text va module GTK4 bo qua phim gia:
+    // chi con cach dua ky tu DEL vao chuoi commit. Module GTK4 khong bao co Terminal nen phai
+    // nhan theo ten app (g_get_prgname(), xem dong [KÍCH-HOẠT] trong log).
+    bool isGtk4Terminal(const InputContext* ic) {
+        static const std::set<std::string> kGtk4Terminals = {
+            "org.gnome.Console", // kgx: ten doan, chua kiem tra bang log
+            "org.gnome.Ptyxis",  // ptyxis: ten doan, chua kiem tra bang log
+        };
+        return kGtk4Terminals.contains(ic->program());
+    }
+
+    enum class EditMethod {
+        INSERT_ONLY,      // KHÔNG CẦN XOÁ, CHỈ COMMIT CHỮ MỚI
+        SURROUNDING_TEXT, // APP TỰ XOÁ THEO LỆNH deleteSurroundingText, RỒI COMMIT
+        DEL_IN_COMMIT,    // terminal: KÝ TỰ DEL (0x7F) NẰM NGAY ĐẦU CUỐI COMMIT
+        FAKE_BACKSPACE,   // Backspace GIẢ, RỒI COMMIT
+        FAKE_KEYS,        // Backspace GIẢI VÀ CỮ MỚI ĐỀU LÀ PHÍM GIẢ, KHÔNG COMMIT
+    };
+
+    // Chon cach sua chu theo DUONG app noi voi Fcitx5 (vnkey::detectClientRoute), khong theo
+    // ten tung app. Chi nhom GTK4 khong co surrounding text moi can biet ten (terminal hay khong).
+    EditMethod chooseEditMethod(InputContext* ic, const engine::Edit& edit) {
+        if (ic->capabilityFlags().test(CapabilityFlag::SurroundingText)) {
+            if (edit.backspaces == 0) {
+                return EditMethod::INSERT_ONLY;
+            }
+            if (canDeleteSurrounding(ic)) {
+                return EditMethod::SURROUNDING_TEXT;
+            }
+            return EditMethod::FAKE_BACKSPACE; // surrounding tam thoi khong hop le
+        }
+        switch (vnkey::detectClientRoute(ic)) {
+            case vnkey::ClientRoute::GTK3_MODULE:
+                // Phim gia xep hang GDK nhung commit di ngay -> gui CA chu moi bang phim gia,
+                // ke ca khi chi chen: commit chen ngang se vuot len truoc phim gia dang cho.
+                return EditMethod::FAKE_KEYS;
+            case vnkey::ClientRoute::GTK4_MODULE:
+                if (edit.backspaces == 0) {
+                    return EditMethod::INSERT_ONLY;
+                }
+                // Module GTK4 bo qua phim gia: terminal thi dung DEL, app khac chua co cach.
+                return isGtk4Terminal(ic) ? EditMethod::DEL_IN_COMMIT : EditMethod::FAKE_BACKSPACE;
+            default:
+                return edit.backspaces == 0 ? EditMethod::INSERT_ONLY : EditMethod::FAKE_BACKSPACE;
+        }
+    }
+
+    const char* editMethodName(const EditMethod method) {
+        switch (method) {
+            case EditMethod::INSERT_ONLY:
+                return "CHỈ-CHÈN";
+            case EditMethod::SURROUNDING_TEXT:
+                return "XOÁ-TRỰC-TIẾP";
+            case EditMethod::DEL_IN_COMMIT:
+                return "DEL-TRONG-CHỮ";
+            case EditMethod::FAKE_BACKSPACE:
+                return "BACKSPACE-GIẢ";
+            case EditMethod::FAKE_KEYS:
+                return "TOÀN-PHÍM-GIẢ";
+        }
+        return "?";
+    }
+
+    void sendFakeKey(InputContext* ic, const Key& key) {
+        ic->forwardKey(key, false);
+        ic->forwardKey(key, true);
+    }
+
+    void sendFakeBackspaces(InputContext* ic, const int count) {
+        const Key backspace(FcitxKey_BackSpace, KeyStates(), kBackSpaceKeycode);
+        for (int i = 0; i < count; ++i) {
+            sendFakeKey(ic, backspace);
+        }
+    }
+
+    // Moi ky tu thanh mot phim gia theo keysym Unicode, vi du "ộ" -> 0x1001ed9, "n" -> 'n'.
+    void sendTextAsFakeKeys(InputContext* ic, const std::string& text) {
+        for (const char32_t ch : engine::fromUtf8(text)) {
+            sendFakeKey(ic, Key(Key::keySymFromUnicode(static_cast<uint32_t>(ch))));
+        }
+    }
+
     void applyEdit(InputContext* ic, const engine::Edit& edit) {
         if (edit.empty()) {
             return;
         }
-        VNKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << edit.backspaces << "  CHÈN = \"" << edit.insert << "\"  CÁCH = "
-                      << (edit.backspaces == 0       ? "CHỈ-CHÈN"
-                          : canDeleteSurrounding(ic) ? "XOÁ-TRỰC-TIẾP"
-                                                     : "BACKSPACE-GIẢ")
-                      << "  " << describeSurrounding(ic);
-        InputContextEventBlocker blocker(ic);
-        if (edit.backspaces > 0) {
-            if (canDeleteSurrounding(ic)) {
-                ic->deleteSurroundingText(-edit.backspaces, static_cast<unsigned int>(edit.backspaces));
-            } else {
-                const Key backspace(FcitxKey_BackSpace, KeyStates(), kBackSpaceKeycode);
-                for (int i = 0; i < edit.backspaces; ++i) {
-                    ic->forwardKey(backspace, false);
-                    ic->forwardKey(backspace, true);
-                }
-            }
+        const EditMethod method = chooseEditMethod(ic, edit);
+        VNKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << edit.backspaces << "  CHÈN = \"" << edit.insert
+                      << "\"  CÁCH = " << editMethodName(method) << "  " << describeSurrounding(ic);
+        std::optional<InputContextEventBlocker> blocker;
+        if (!frontendBlocksEvents(ic)) {
+            blocker.emplace(ic);
         }
-        if (!edit.insert.empty()) {
-            ic->commitString(edit.insert);
+
+        std::string text = edit.insert;
+        switch (method) {
+            case EditMethod::INSERT_ONLY:
+                break;
+            case EditMethod::SURROUNDING_TEXT:
+                ic->deleteSurroundingText(-edit.backspaces, static_cast<unsigned int>(edit.backspaces));
+                break;
+            case EditMethod::DEL_IN_COMMIT:
+                // Mot chuoi duy nhat, vi du "\x7f\x7f\x7fộng": terminal ghi thang vao PTY
+                // theo dung thu tu, shell xoa 3 ky tu roi chen "ộng".
+                text.insert(0, static_cast<size_t>(edit.backspaces), '\x7f');
+                break;
+            case EditMethod::FAKE_BACKSPACE:
+                sendFakeBackspaces(ic, edit.backspaces);
+                break;
+            case EditMethod::FAKE_KEYS:
+                sendFakeBackspaces(ic, edit.backspaces);
+                sendTextAsFakeKeys(ic, text);
+                text.clear();
+                break;
+        }
+        if (!text.empty()) {
+            ic->commitString(text);
         }
     }
 } // namespace
@@ -96,7 +206,14 @@ void VnKeyEngine::activate(const InputMethodEntry&, InputContextEvent& event) {
 void VnKeyEngine::reset(const InputMethodEntry&, InputContextEvent& event) {
     VNKEY_DEBUG() << "[ĐẶT-LẠI] SỰ-KIỆN = " << vnkey::eventName(event.type()) << "  ĐANG-HIỆN = \""
                   << engine::toUtf8(event.inputContext()->propertyFor(&factory_)->output_.shown()) << "\"";
-    event.inputContext()->propertyFor(&factory_)->reset();
+    auto* state = event.inputContext()->propertyFor(&factory_);
+    // Firefox (module GTK cua Fcitx5) goi reset sau MOI phim no tu xu ly. Xoa sach thi phim
+    // sau khong nap lai duoc tu: "coongj" ra nguyen "coongj". Chi mat focus moi xoa sach.
+    if (event.type() == EventType::InputContextReset) {
+        state->forgetWord();
+    } else {
+        state->reset();
+    }
 }
 
 void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {

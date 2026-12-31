@@ -39,6 +39,11 @@ namespace engine {
         // Quên từ đang gõ (đổi focus, click chuột...): chữ đã nằm trong app, không xoá nữa.
         void reset();
 
+        // App tu goi reset (Firefox goi sau MOI phim no tu xu ly): quen tu dang go nhung GIU
+        // knownTail(), vi chu truoc con tro van dung la chu bo go biet. Phim sau nap lai tu
+        // bang resumeWord (kiem tra voi surrounding text) va go tiep: "c|" + "oo" -> "cô".
+        void forgetWord();
+
         // Tu `word` da nam ngay truoc con tro trong app (vua nap lai bang InputProcessor::restore).
         void restore(std::u32string_view word);
 
