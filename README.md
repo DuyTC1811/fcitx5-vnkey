@@ -19,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install
 curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash -s -- --uninstall
 ```
 
-Hỗ trợ Debian/Ubuntu, Fedora và Arch.
+Hỗ trợ Debian/Ubuntu, Fedora và Arch ...
 
 ## Giấy phép
 
