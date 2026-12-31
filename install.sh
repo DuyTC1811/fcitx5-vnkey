@@ -15,6 +15,7 @@
 #   2. Lay ma nguon (dung thu muc chua script, hoac clone ve ~/.cache/fcitx5-vnkey),
 #      build VnKey ban Release va cai vao /usr
 #   3. Dat bien moi truong cho Fcitx5 (neu chua co) va cho Fcitx5 tu chay khi dang nhap
+#      Tren GNOME: cai va bat extension Input Method Panel (kimpanel) de hien "vi" tren thanh tren cung
 #   4. Them VnKey vao danh sach bo go cua Fcitx5, roi khoi dong lai Fcitx5
 set -euo pipefail
 
@@ -33,6 +34,8 @@ PROFILE="${CONFIG_HOME}/fcitx5/profile"
 ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-vnkey.conf"
 GTK_ENV_FILE="${CONFIG_HOME}/environment.d/90-gtk-im-fcitx.conf"
 AUTOSTART_FILE="${CONFIG_HOME}/autostart/org.fcitx.Fcitx5.desktop"
+KIMPANEL_UUID="kimpanel@kde.org"
+KIMPANEL_URL="https://extensions.gnome.org/extension/261/kimpanel/"
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*" >&2; }
@@ -223,6 +226,57 @@ setup_autostart() {
     } >"${AUTOSTART_FILE}"
 }
 
+# GNOME khong co khay he thong: Fcitx5 chi hien bo go dang dung (vi du "vi") tren thanh tren
+# cung qua extension Input Method Panel (kimpanel). Cai goi cua distro neu co, roi bat no.
+kimpanel_installed() {
+    [[ -d "${HOME}/.local/share/gnome-shell/extensions/${KIMPANEL_UUID}" ||
+        -d "/usr/share/gnome-shell/extensions/${KIMPANEL_UUID}" ]]
+}
+
+install_kimpanel_package() {
+    case "$(detect_distro)" in
+        debian) sudo apt-get install -y --no-install-recommends gnome-shell-extension-kimpanel >/dev/null 2>&1 ;;
+        fedora) sudo dnf install -y gnome-shell-extension-kimpanel >/dev/null 2>&1 ;;
+        *) return 1 ;;
+    esac
+}
+
+# Bat extension bang gsettings: dung duoc ca khi GNOME Shell chua nap extension vua cai
+# (tren Wayland phai dang nhap lai moi nap), khac voi `gnome-extensions enable`.
+enable_gnome_extension() {
+    local uuid="$1" enabled
+    enabled="$(gsettings get org.gnome.shell enabled-extensions)"
+    if [[ "${enabled}" == *"'${uuid}'"* ]]; then
+        return 1
+    fi
+    if [[ "${enabled}" == "@as []" || "${enabled}" == "[]" ]]; then
+        enabled="['${uuid}']"
+    else
+        enabled="${enabled%]}, '${uuid}']"
+    fi
+    gsettings set org.gnome.shell enabled-extensions "${enabled}"
+}
+
+setup_kimpanel() {
+    if [[ "${XDG_CURRENT_DESKTOP:-}" != *GNOME* ]] || ! command -v gsettings >/dev/null 2>&1; then
+        return
+    fi
+    if ! kimpanel_installed; then
+        if [[ "${SKIP_DEPS:-0}" == 1 ]] || ! install_kimpanel_package || ! kimpanel_installed; then
+            warn "Chua cai duoc extension Input Method Panel: tu cai tai ${KIMPANEL_URL}"
+            return
+        fi
+        info "Da cai extension Input Method Panel (hien bo go tren thanh tren cung)"
+        NEED_RELOGIN=1
+    fi
+    if enable_gnome_extension "${KIMPANEL_UUID}"; then
+        info "Da bat extension Input Method Panel"
+    fi
+    if [[ "$(gsettings get org.gnome.shell disable-user-extensions)" == "true" ]]; then
+        warn "GNOME dang tat moi extension: bat lai trong ung dung Extensions de thay bo go tren thanh tren cung"
+    fi
+}
+
 # ---------------------------------------------------------------------------
 # 4. THEM VNKEY VAO DANH SACH BO GO
 # ---------------------------------------------------------------------------
@@ -337,6 +391,7 @@ install_vnkey() {
     setup_environment
     setup_gtk_im_module
     setup_autostart
+    setup_kimpanel
 
     stop_fcitx5
     if add_vnkey_to_profile "${PROFILE}"; then
