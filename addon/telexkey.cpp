@@ -4,6 +4,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 
 #include <fcitx-utils/key.h>
 #include <fcitx/inputcontext.h>
@@ -81,15 +82,34 @@ namespace {
 
     // Chon cach sua chu theo DUONG app noi voi Fcitx5 (telexkey::detectClientRoute), khong theo
     // ten tung app. Chi nhom GTK4 khong co surrounding text moi can biet ten (terminal hay khong).
-    EditMethod chooseEditMethod(InputContext* ic, const engine::Edit& edit) {
+    // Chu truoc con tro ma app bao co dung la chu bo go nghi dang hien khong.
+    bool surroundingEndsWith(const InputContext* ic, const std::u32string_view word) {
+        if (!canDeleteSurrounding(ic)) {
+            return false;
+        }
+        const SurroundingText& st = ic->surroundingText();
+        const std::u32string text = engine::fromUtf8(st.text());
+        if (st.cursor() != st.anchor() || st.cursor() > text.size()) {
+            return false;
+        }
+        return std::u32string_view(text).substr(0, st.cursor()).ends_with(word);
+    }
+
+    // `shownBefore`: chu bo go da dua vao app TRUOC lan sua nay (DirectOutput::shown()).
+    EditMethod chooseEditMethod(const InputContext* ic, const engine::Edit& edit, const std::u32string_view shownBefore) {
         if (ic->capabilityFlags().test(CapabilityFlag::SurroundingText)) {
             if (edit.backspaces == 0) {
                 return EditMethod::INSERT_ONLY;
             }
-            if (canDeleteSurrounding(ic)) {
+            if (surroundingEndsWith(ic, shownBefore)) {
                 return EditMethod::SURROUNDING_TEXT;
             }
-            return EditMethod::FAKE_BACKSPACE; // surrounding tam thoi khong hop le
+            // Surrounding text khong khop chu bo go da viet: xoa truc tiep se xoa nham. Vi du
+            // Telegram Web (contenteditable trong Firefox) sau mot lan sua bao "bô\n" truoc con
+            // tro thay vi "bô": xoa 1 ky tu xoa mat "\n" chu khong xoa "ô" -> "booj" ra "bôộ".
+            // Phim gia di qua bo soan thao cua app nen xoa dung ky tu nguoi dung thay.
+            TELEXKEY_DEBUG() << "   ↳ SỬA      SURROUNDING-LỆCH = CÓ  BỘ-GÕ-NGHĨ = \"" << engine::toUtf8(shownBefore)
+                             << "\"  " << describeSurrounding(ic);
         }
         switch (telexkey::detectClientRoute(ic)) {
             case telexkey::ClientRoute::GTK3_MODULE:
@@ -138,22 +158,22 @@ namespace {
     // Moi ky tu thanh mot phim gia theo keysym Unicode, vi du "ộ" -> 0x1001ed9, "n" -> 'n'.
     void sendTextAsFakeKeys(InputContext* ic, const std::string& text) {
         for (const char32_t ch : engine::fromUtf8(text)) {
-            sendFakeKey(ic, Key(Key::keySymFromUnicode(static_cast<uint32_t>(ch))));
+            sendFakeKey(ic, Key(Key::keySymFromUnicode(ch)));
         }
     }
 
     // GO THANG: khong preedit, chu nam that trong app (khong gach chan). Xoa phan cu roi chen
     // phan moi theo cach chooseEditMethod chon. InputContextEventBlocker gom cac su kien lai
     // va gui cho app theo dung thu tu (tru khi frontend da tu chan).
-    void applyEdit(InputContext* ic, const engine::Edit& edit) {
+    void applyEdit(InputContext* ic, const engine::Edit& edit, const std::u32string_view shownBefore) {
         if (edit.empty()) {
             return;
         }
-        const EditMethod method = chooseEditMethod(ic, edit);
+        const EditMethod method = chooseEditMethod(ic, edit, shownBefore);
         TELEXKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << edit.backspaces << "  CHÈN = \"" << edit.insert
                       << "\"  CÁCH = " << editMethodName(method) << "  " << describeSurrounding(ic);
-        std::optional<InputContextEventBlocker> blocker;
         if (!frontendBlocksEvents(ic)) {
+            std::optional<InputContextEventBlocker> blocker;
             blocker.emplace(ic);
         }
 
@@ -230,11 +250,12 @@ void TelexKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     const engine::KeyInput key = toKeyInput(keyEvent.key());
     resumeWordBeforeCursor(ic, *state, key);
     const engine::Result result = state->processor_.process(key);
+    const std::u32string shownBefore = state->output_.shown();
     const engine::Edit edit = state->output_.apply(result, key);
     TELEXKEY_DEBUG() << "   ↳ XỬ-LÝ    " << telexkey::actionName(result.action) << "  CHỮ = \"" << result.text
                   << "\"  NUỐT-PHÍM = " << telexkey::yesNo(edit.consumeKey);
 
-    applyEdit(ic, edit);
+    applyEdit(ic, edit, shownBefore);
     if (edit.consumeKey) {
         keyEvent.filterAndAccept();
     }

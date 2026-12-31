@@ -15,6 +15,27 @@
 namespace telexkey {
     FCITX_DEFINE_LOG_CATEGORY(telexkey_log, "telexkey");
 
+    namespace {
+        // Xuong dong / tab trong chu cua app viet thanh "\n" / "\t" de moi dong log van tron mot dong.
+        std::string escapeControlChars(const std::string& text) {
+            std::string out;
+            out.reserve(text.size());
+            for (const char c : text) {
+                switch (c) {
+                    case '\n':
+                        out += "\\n";
+                        break;
+                    case '\t':
+                        out += "\\t";
+                        break;
+                    default:
+                        out += c;
+                }
+            }
+            return out;
+        }
+    } // namespace
+
     std::string describeSurrounding(const fcitx::InputContext* ic) {
         constexpr size_t kContext = 20; // so ky tu truoc con tro dua vao log
 
@@ -30,7 +51,7 @@ namespace telexkey {
         const size_t from = cursor > kContext ? cursor - kContext : 0;
         return "CON-TRỎ = " + std::to_string(st.cursor()) + "  NEO = " + std::to_string(st.anchor()) +
                "  ĐỘ-DÀI = " + std::to_string(text.size()) + "  TRƯỚC-CON-TRỎ = \"" +
-               engine::toUtf8(std::u32string_view(text).substr(from, cursor - from)) + "\"";
+               escapeControlChars(engine::toUtf8(std::u32string_view(text).substr(from, cursor - from))) + "\"";
     }
 
     namespace {
