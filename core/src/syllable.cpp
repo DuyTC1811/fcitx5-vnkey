@@ -54,6 +54,31 @@ namespace engine {
                     return false;
             }
         }
+        // Phu am dau tieng Viet ("gi", "qu" tinh la phu am dau; rong = tu bat dau bang nguyen am).
+        constexpr std::u32string_view INITIALS[] = {
+                U"",   U"b",  U"c",  U"ch", U"d",  U"đ",  U"g",  U"gh", U"gi", U"h", U"k",  U"kh", U"l",  U"m",  U"n",
+                U"ng", U"ngh", U"nh", U"p", U"ph", U"q",  U"qu", U"r",  U"s",  U"t", U"th", U"tr", U"v",  U"x",
+        };
+
+        // Phan nguyen am (bo thanh) cua cac van tieng Viet.
+        constexpr std::u32string_view NUCLEI[] = {
+                U"a",  U"ă",  U"â",  U"e",  U"ê",  U"i",  U"o",  U"ô",  U"ơ",  U"u",  U"ư",  U"y",                // don
+                U"ai", U"ao", U"au", U"ay", U"âu", U"ây", U"eo", U"êu", U"ia", U"iê", U"iu", U"oa", U"oă", U"oe", // doi
+                U"oi", U"oo", U"ôi", U"ơi", U"ua", U"uâ", U"uê", U"ui", U"uô", U"uơ", U"uy", U"ưa", U"ưi", U"ưu",
+                U"ươ", U"yê",
+                U"iêu", U"yêu", U"oai", U"oay", U"oao", U"oeo", U"uây", U"uôi", U"ươi", U"ươu", U"uya", U"uyê", // ba
+                U"uyu",
+        };
+
+        template <size_t N>
+        bool isOneOf(const std::u32string_view (&list)[N], const std::u32string_view s) {
+            for (const auto item: list) {
+                if (item == s) {
+                    return true;
+                }
+            }
+            return false;
+        }
     } // namespace
 
     std::pair<char32_t, int> splitTone(const char32_t lower) {
@@ -162,6 +187,18 @@ namespace engine {
 
     bool Syllable::toneOk() const {
         return !isStopCoda(coda) || tone == 1 || tone == 5; // SẮC HOẶC NẶNG
+    }
+
+    bool Syllable::initialOk() const {
+        return isOneOf(INITIALS, initial);
+    }
+
+    bool Syllable::isVietnamese() const {
+        std::u32string_view nucleus = vowel;
+        if (initial == U"g" && nucleus.size() >= 2 && nucleus[0] == U'i') {
+            nucleus.remove_prefix(1); // "gi" la phu am dau: "giữa" -> van "ưa"
+        }
+        return initialOk() && isOneOf(NUCLEI, nucleus) && isValidCoda(coda);
     }
 
 } // namespace engine

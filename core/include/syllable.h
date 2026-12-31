@@ -43,5 +43,12 @@ namespace engine {
 
         // Coda tac (p t c ch) BUOC phai mang thanh sac hoac nang: "hoc" khong ton tai
         [[nodiscard]] bool toneOk() const;
+
+        // Phu am dau co trong tieng Viet khong: "th", "ngh" -> true; "cl", "f", "w" -> false.
+        [[nodiscard]] bool initialOk() const;
+
+        // Da la mot am tiet tieng Viet tron ven chua (phu am dau, van, thanh deu hop le)?
+        // "việt", "giữa", "quốc" -> true; "ủe" (go "user"), "fĩ" (go "fix") -> false.
+        [[nodiscard]] bool isVietnamese() const;
     };
 } // namespace engine

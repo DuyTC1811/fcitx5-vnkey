@@ -47,6 +47,7 @@ namespace engine {
 
     private:
         [[nodiscard]] Result show() const;
+        [[nodiscard]] std::string finishedWord() const;
         void feedChar(char32_t orig);
         std::unique_ptr<InputMethodDef> method_;
         Config cfg_;

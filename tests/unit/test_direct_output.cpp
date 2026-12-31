@@ -270,3 +270,62 @@ TEST(ResumeWord, RefusesStaleSurroundingText) {
     EXPECT_FALSE(engine::resumeWord(p, out, U"Cộng")); // app chua cap nhat dau cach
     EXPECT_TRUE(p.empty());
 }
+
+// ---- Dau cau va tu khong phai tieng Viet ----
+
+TEST(Typing, PunctuationEndsWordAndKeepsMarks) {
+    for (const auto app: {test::App::SurroundingText, test::App::LaggingSurroundingText, test::App::Terminal}) {
+        EXPECT_EQ(Session(app).type("vieetj.").screen(), std::string("việt."));
+        EXPECT_EQ(Session(app).type("chaof banj, tooi laf").screen(), std::string("chào bạn, tôi là"));
+        EXPECT_EQ(Session(app).type("dduwowcj!").screen(), std::string("được!"));
+    }
+}
+
+TEST(Typing, NonVietnameseWordKeepsRawKeys) {
+    for (const auto app: {test::App::SurroundingText, test::App::LaggingSurroundingText, test::App::Terminal}) {
+        EXPECT_EQ(Session(app).type("user ").screen(), std::string("user "));
+    }
+}
+
+TEST(Typing, RealVietnameseWordsSurviveWordEnd) {
+    // Moi tu tieng Viet go xong roi Space phai giu nguyen dau, khong bi tra ve phim tho.
+    const auto telex = engine::makeTelex();
+    for (const char* word: {"việt",  "giữa",  "quốc",  "người",  "khuỷu", "nguyễn", "thuở",  "hươu",  "khoèo",
+                            "ngoáo", "toẹt",  "loắt",  "thuê",   "quậy",  "yêu",    "yến",   "oải",   "ỉa",
+                            "gì",    "giường", "khuya", "huơ",    "của",   "ừ",      "đường", "nghiêng", "xoong",
+                            "Việt",  "ĐƯỢC",  "chào",  "bạn",    "tôi",   "là",     "hoà",   "quyển", "uyên"}) {
+        SCOPED_INFO(word);
+        const std::string keys = engine::toUtf8(telex->keysFor(engine::fromUtf8(word)));
+        EXPECT_EQ(test::typed(keys + " "), std::string(word) + " ");
+        EXPECT_EQ(test::typed(keys + ","), std::string(word) + ",");
+    }
+}
+
+TEST(Typing, EnglishWordsKeepRawKeys) {
+    for (const char* word: {"user ", "fix ", "class ", "for ", "Users.", "refresh ", "wifi ", "flex,"}) {
+        SCOPED_INFO(word);
+        EXPECT_EQ(test::typed(word), std::string(word));
+    }
+}
+
+TEST(Typing, LoneUoBecomesUHornO) {
+    // Telex khong co phim cho "uơ": go "thuowr" thay "thưở", het tu thi thanh "thuở".
+    EXPECT_EQ(typed("thuowr "), std::string("thuở "));
+    EXPECT_EQ(typed("huow,"), std::string("huơ,"));
+    EXPECT_EQ(typed("thuowngf "), std::string("thường ")); // co phu am cuoi: giu "ươ"
+    EXPECT_EQ(typed("nguwowif "), std::string("người "));
+}
+
+TEST(ResumeWord, RebuildsUHornOAndDoubleO) {
+    for (const char* word: {"thuở", "huơ", "xoong", "boong"}) {
+        SCOPED_INFO(word);
+        engine::InputProcessor p(engine::makeTelex());
+        EXPECT_TRUE(p.restore(engine::fromUtf8(word)));
+        EXPECT_EQ(p.preedit(), std::string(word));
+    }
+}
+
+TEST(ResumeWord, ContinuesWordWithUHornO) {
+    // App dang co "huơ" truoc con tro; go them thanh hoi phai ra "huở", khong thanh "hưở".
+    EXPECT_EQ(typed("huow <BS>r"), std::string("huở"));
+}

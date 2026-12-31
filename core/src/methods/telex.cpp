@@ -34,6 +34,7 @@ namespace engine {
             [[nodiscard]] std::u32string keysFor(const std::u32string_view word) const override {
                 std::u32string keys;
                 int tone = 0;
+                char32_t prevBase = 0;
                 for (const char32_t c: word) {
                     const char32_t low = toLowerVi(c);
                     const bool upper = low != c;
@@ -44,6 +45,10 @@ namespace engine {
                     const std::u32string letter = telexOf(base);
                     keys += upper ? toUpperVi(letter[0]) : letter[0];
                     keys.append(letter, 1); // phim dau chu (aa, aw, dd...) giu chu thuong
+                    if (base == U'o' && prevBase == U'o') {
+                        keys += U'o'; // "oo" se thanh "ô"; go them "o" de huy: "xooong" -> "xoong"
+                    }
+                    prevBase = base;
                 }
                 if (tone != 0) {
                     keys += TONE_KEYS[tone]; // phim thanh go cuoi tu

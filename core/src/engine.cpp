@@ -162,6 +162,15 @@ namespace engine {
                 }
             }
         }
+
+        // Telex khong co phim rieng cho "uơ": "thuowr" luon ra "thưở". Nhung "ươ" khong co phu am
+        // cuoi thi khong phai van tieng Viet, tu that la "uơ" (thuở, huơ, thuơ).
+        Syllable withLoneUo(Syllable syl) {
+            if (syl.coda.empty() && syl.vowel == U"ươ") {
+                syl.vowel = U"uơ";
+            }
+            return syl;
+        }
     } // namespace
 
     InputProcessor::InputProcessor(std::unique_ptr<InputMethodDef> method, const Config cfg) :
@@ -182,11 +191,15 @@ namespace engine {
         for (const char32_t c: method_->keysFor(word)) {
             feedChar(c);
         }
-        if (fromUtf8(preedit()) != word) {
-            reset();
-            return false;
+        if (fromUtf8(preedit()) == word) {
+            return true;
         }
-        return true;
+        if (const Syllable fixed = withLoneUo(syl_); !literal_ && fixed.compose(cfg_.newToneStyle) == word) {
+            syl_ = fixed; // "thuở": phim "thuowr" ra "thưở", sua lai cho dung chu trong app
+            return true;
+        }
+        reset();
+        return false;
     }
 
     // BUFFER HIỆN TẠI DƯỚI DẠNG UTF8
@@ -203,6 +216,24 @@ namespace engine {
 
     Result InputProcessor::show() const {
         return {.action = Action::UPDATE_PREEDIT, .text = preedit()};
+    }
+
+    // Chu chot khi het tu (Space, dau cau, Enter, Tab). Tu khong thanh tieng Viet thi tra lai
+    // cac phim da go: "user" dang hien "ủe" -> chot "user".
+    std::string InputProcessor::finishedWord() const {
+        if (!cfg_.spellCheck) {
+            return preedit();
+        }
+        if (!syl_.initialOk()) {
+            return toUtf8(raw_); // "class": "cl" khong la phu am dau -> giu ca "ss", khong gop thanh "clas"
+        }
+        if (literal_) {
+            return preedit();
+        }
+        if (!syl_.isVietnamese()) {
+            return toUtf8(flat_);
+        }
+        return toUtf8(withLoneUo(syl_).compose(cfg_.newToneStyle)); // "thuowr " -> "thuở "
     }
 
     // XỬ LÝ 1 PHÍM KÝ TỰ: TRANSFORM HOẶC APPEND
@@ -297,8 +328,8 @@ namespace engine {
 
     Result InputProcessor::process(const KeyInput key) {
         // Helper: chot chu dang go + van chuyen phim goc cho app
-        const auto commitAndForward = [this] {
-            Result r{.action = Action::COMMIT, .text = preedit()};
+        const auto commitAndForward = [this](std::string text) {
+            Result r{.action = Action::COMMIT, .text = std::move(text)};
             r.forwardKey = true;
             reset();
             return r;
@@ -308,7 +339,7 @@ namespace engine {
             if (raw_.empty()) {
                 return {.action = Action::PASS_THROUGH, .text = ""};
             }
-            return commitAndForward(); // Ctrl+S giua chung: chot chu, app van nhan Ctrl+S
+            return commitAndForward(preedit()); // Ctrl+S giua chung: chot chu, app van nhan Ctrl+S
         }
 
         using S = KeyInput::Special;
@@ -319,7 +350,7 @@ namespace engine {
                 }
                 // App tu xoa (giu phim thi app tu lap phim — bo go khong nuot lan nhan dau);
                 // bo go quen tu dang go. Go tiep thi addon nap lai tu bang restore().
-                return commitAndForward();
+                return commitAndForward(preedit());
             }
 
             case S::DELETE: {
@@ -327,7 +358,7 @@ namespace engine {
                     return {.action = Action::PASS_THROUGH, .text = ""};
                 }
                 if (syl_.tone == 0) {
-                    return commitAndForward(); // khong co dau -> chot chu, app tu xoa ben phai
+                    return commitAndForward(preedit()); // khong co dau -> chot chu, app tu xoa ben phai
                 }
                 syl_.tone = 0;
                 return show();
@@ -338,7 +369,7 @@ namespace engine {
                     return {.action = Action::PASS_THROUGH, .text = ""};
                 }
                 // COMMIT THÊM KHOẢNG TRẮNG
-                Result r{.action = Action::COMMIT, .text = preedit() + " "};
+                Result r{.action = Action::COMMIT, .text = finishedWord() + " "};
                 reset();
                 return r;
             }
@@ -350,7 +381,7 @@ namespace engine {
                 }
                 // Commit chu, roi van chuyen phim goc cho app
                 // (Enter co the la "gui tin nhan", Tab la nhay o — khong duoc nuot)
-                return commitAndForward();
+                return commitAndForward(finishedWord());
             }
 
             case S::ESCAPE: {
@@ -370,7 +401,18 @@ namespace engine {
             if (raw_.empty()) {
                 return {.action = Action::PASS_THROUGH, .text = ""};
             }
-            return commitAndForward();
+            return commitAndForward(preedit());
+        }
+
+        // Dau cau, chu so...: ket thuc tu nhu Space ("vieetj." -> "việt."), khong ghep vao am tiet.
+        const bool latinLetter = (key.ch >= U'a' && key.ch <= U'z') || (key.ch >= U'A' && key.ch <= U'Z');
+        if (!latinLetter) {
+            if (raw_.empty()) {
+                return {.action = Action::PASS_THROUGH, .text = ""};
+            }
+            Result r{.action = Action::COMMIT, .text = finishedWord() + toUtf8(std::u32string(1, key.ch))};
+            reset();
+            return r;
         }
 
         feedChar(key.ch);
