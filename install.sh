@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# install.sh — Cai dat bo go tieng Viet VnKey cho nguoi dung cuoi, chay xong la go duoc.
+# install.sh — Cai dat bo go tieng Viet TelexKey cho nguoi dung cuoi, chay xong la go duoc.
 #
 # Cai bang mot lenh (khong can clone truoc):
-#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash -s -- --update
-#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-vnkey/main/install.sh | bash -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash -s -- --update
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash -s -- --uninstall
 # Hoac trong thu muc ma nguon:
 #   ./install.sh              cai dat (hoi mat khau sudo khi can)
 #   ./install.sh --update     lay ma nguon moi nhat, build va cai lai
@@ -12,26 +12,26 @@
 #
 # Viec script lam:
 #   1. Cai Fcitx5 + git + cong cu build theo distro (Debian/Ubuntu, Fedora, Arch)
-#   2. Lay ma nguon (dung thu muc chua script, hoac clone ve ~/.cache/fcitx5-vnkey),
-#      build VnKey ban Release va cai vao /usr
+#   2. Lay ma nguon (dung thu muc chua script, hoac clone ve ~/.cache/fcitx5-telexkey),
+#      build TelexKey ban Release va cai vao /usr
 #   3. Dat bien moi truong cho Fcitx5 (neu chua co) va cho Fcitx5 tu chay khi dang nhap
 #      Tren GNOME: cai va bat extension Input Method Panel (kimpanel) de hien "vi" tren thanh tren cung
-#   4. Them VnKey vao danh sach bo go cua Fcitx5, roi khoi dong lai Fcitx5
+#   4. Them TelexKey vao danh sach bo go cua Fcitx5, roi khoi dong lai Fcitx5
 set -euo pipefail
 
 # Ca script nam trong cac ham, chi chay o dong cuoi: tai qua curl bi dut giua chung thi khong chay gi.
-REPO_URL="${VNKEY_REPO:-https://github.com/DuyTC1811/fcitx5-vnkey.git}"
-REPO_REF="${VNKEY_REF:-main}"
-SOURCE_CACHE="${XDG_CACHE_HOME:-${HOME}/.cache}/fcitx5-vnkey"
+REPO_URL="${TELEXKEY_REPO:-https://github.com/DuyTC1811/fcitx5-telexkey.git}"
+REPO_REF="${TELEXKEY_REF:-main}"
+SOURCE_CACHE="${XDG_CACHE_HOME:-${HOME}/.cache}/fcitx5-telexkey"
 ROOT=""      # thu muc ma nguon, xac dinh trong main()
 BUILD_DIR="" # ${ROOT}/build-release
 PREFIX="/usr"
-MANIFEST_DIR="${PREFIX}/share/fcitx5-vnkey"
-MARKER="# Tao boi fcitx5-vnkey install.sh"
+MANIFEST_DIR="${PREFIX}/share/fcitx5-telexkey"
+MARKER="# Tao boi fcitx5-telexkey install.sh"
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
 PROFILE="${CONFIG_HOME}/fcitx5/profile"
-ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-vnkey.conf"
+ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-telexkey.conf"
 GTK_ENV_FILE="${CONFIG_HOME}/environment.d/90-gtk-im-fcitx.conf"
 AUTOSTART_FILE="${CONFIG_HOME}/autostart/org.fcitx.Fcitx5.desktop"
 KIMPANEL_UUID="kimpanel@kde.org"
@@ -155,7 +155,7 @@ resolve_source() {
 }
 
 build_and_install() {
-    info "Build VnKey..."
+    info "Build TelexKey..."
     cmake -S "${ROOT}" -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release -DENABLE_TESTS=OFF \
         -DCMAKE_INSTALL_PREFIX="${PREFIX}" >/dev/null
     cmake --build "${BUILD_DIR}" -j"$(nproc)"
@@ -278,7 +278,7 @@ setup_kimpanel() {
 }
 
 # ---------------------------------------------------------------------------
-# 4. THEM VNKEY VAO DANH SACH BO GO
+# 4. THEM TELEXKEY VAO DANH SACH BO GO
 # ---------------------------------------------------------------------------
 # Fcitx5 ghi de profile khi thoat -> phai tat Fcitx5 truoc khi sua.
 stop_fcitx5() {
@@ -293,10 +293,10 @@ stop_fcitx5() {
     fi
 }
 
-# Them vnkey vao nhom dau tien cua profile; tao profile moi neu chua co.
-add_vnkey_to_profile() {
+# Them telexkey vao nhom dau tien cua profile; tao profile moi neu chua co.
+add_telexkey_to_profile() {
     local profile="$1"
-    if [[ -f "${profile}" ]] && grep -qx 'Name=vnkey' "${profile}"; then
+    if [[ -f "${profile}" ]] && grep -qx 'Name=telexkey' "${profile}"; then
         return 1 # da co
     fi
     mkdir -p "$(dirname "${profile}")"
@@ -307,14 +307,14 @@ add_vnkey_to_profile() {
 [Groups/0]
 Name=Default
 Default Layout=${layout}
-DefaultIM=vnkey
+DefaultIM=telexkey
 
 [Groups/0/Items/0]
 Name=keyboard-${layout}
 Layout=
 
 [Groups/0/Items/1]
-Name=vnkey
+Name=telexkey
 Layout=
 
 [GroupOrder]
@@ -326,7 +326,7 @@ EOF
     local next
     next="$(grep -oE '^\[Groups/0/Items/[0-9]+\]' "${profile}" | grep -oE '[0-9]+' | sort -n | tail -1)"
     next=$((${next:--1} + 1))
-    printf '\n[Groups/0/Items/%d]\nName=vnkey\nLayout=\n' "${next}" >>"${profile}"
+    printf '\n[Groups/0/Items/%d]\nName=telexkey\nLayout=\n' "${next}" >>"${profile}"
     return 0
 }
 
@@ -357,7 +357,7 @@ uninstall() {
         xargs -r -d '\n' sudo rm -f <"${manifest}"
         sudo rm -rf "${MANIFEST_DIR}"
     else
-        warn "Khong thay ${manifest}: VnKey chua duoc cai bang script nay"
+        warn "Khong thay ${manifest}: TelexKey chua duoc cai bang script nay"
     fi
     local f
     for f in "${ENV_FILE}" "${GTK_ENV_FILE}" "${AUTOSTART_FILE}"; do
@@ -370,32 +370,82 @@ uninstall() {
         start_fcitx5
     fi
     rm -rf "${SOURCE_CACHE}"
-    info "Da go VnKey. (Muc vnkey trong danh sach bo go cua Fcitx5 se tu bi bo qua.)"
+    info "Da go TelexKey. (Muc telexkey trong danh sach bo go cua Fcitx5 se tu bi bo qua.)"
+}
+
+# ---------------------------------------------------------------------------
+# CHUYEN TU BAN CU "VnKey" (addon vnkey, thu muc fcitx5-vnkey) SANG TelexKey
+# ---------------------------------------------------------------------------
+# Chay mot lan sau khi da cai ban moi: go file cu, doi ten file cau hinh, sua profile Fcitx5
+# (muc "vnkey" -> "telexkey"). Bo nhom ham nay khi khong con ai dung ban VnKey.
+OLD_MANIFEST_DIR="${PREFIX}/share/fcitx5-vnkey"
+OLD_MARKER="# Tao boi fcitx5-vnkey install.sh"
+OLD_ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-vnkey.conf"
+OLD_SOURCE_CACHE="${XDG_CACHE_HOME:-${HOME}/.cache}/fcitx5-vnkey"
+
+old_vnkey_installed() {
+    [[ -f "${OLD_MANIFEST_DIR}/install_manifest.txt" ]]
+}
+
+# Doi dong danh dau cu thanh dong moi de --uninstall cua ban moi van nhan ra file.
+replace_old_marker() {
+    local f="$1"
+    if [[ -f "${f}" ]] && grep -qxF "${OLD_MARKER}" "${f}"; then
+        sed -i "s|^${OLD_MARKER}\$|${MARKER}|" "${f}"
+    fi
+}
+
+migrate_from_vnkey() {
+    local old_profile=0
+    if [[ -f "${PROFILE}" ]] && grep -qxE 'Name=vnkey|DefaultIM=vnkey' "${PROFILE}"; then
+        old_profile=1
+    fi
+    if ! old_vnkey_installed && ((old_profile == 0)) && [[ ! -f "${OLD_ENV_FILE}" ]]; then
+        return
+    fi
+    info "Chuyen tu VnKey sang TelexKey..."
+    if old_vnkey_installed; then
+        xargs -r -d '\n' sudo rm -f <"${OLD_MANIFEST_DIR}/install_manifest.txt"
+        sudo rm -rf "${OLD_MANIFEST_DIR}"
+    fi
+    if [[ -f "${OLD_ENV_FILE}" && ! -f "${ENV_FILE}" ]] && grep -qxF "${OLD_MARKER}" "${OLD_ENV_FILE}"; then
+        mv "${OLD_ENV_FILE}" "${ENV_FILE}"
+    fi
+    local f
+    for f in "${ENV_FILE}" "${GTK_ENV_FILE}" "${AUTOSTART_FILE}"; do
+        replace_old_marker "${f}"
+    done
+    if ((old_profile)); then
+        stop_fcitx5 # Fcitx5 ghi de profile khi thoat
+        sed -i -e 's/^Name=vnkey$/Name=telexkey/' -e 's/^DefaultIM=vnkey$/DefaultIM=telexkey/' "${PROFILE}"
+    fi
+    rm -rf "${OLD_SOURCE_CACHE}"
 }
 
 usage() {
     cat <<'EOF'
 Cach dung: install.sh [--update | --uninstall | --help]
-  (khong tham so)  cai dat VnKey va cau hinh Fcitx5
+  (khong tham so)  cai dat TelexKey va cau hinh Fcitx5
   --update         lay ma nguon moi nhat, build va cai lai
   --uninstall      go cai dat
 EOF
 }
 
-install_vnkey() {
+install_telexkey() {
     NEED_RELOGIN=0
     [[ "${SKIP_DEPS:-0}" == 1 ]] || install_deps
     check_compiler
     resolve_source
     build_and_install
+    migrate_from_vnkey
     setup_environment
     setup_gtk_im_module
     setup_autostart
     setup_kimpanel
 
     stop_fcitx5
-    if add_vnkey_to_profile "${PROFILE}"; then
-        info "Da them VnKey vao danh sach bo go"
+    if add_telexkey_to_profile "${PROFILE}"; then
+        info "Da them TelexKey vao danh sach bo go"
     fi
     start_fcitx5
 
@@ -407,21 +457,22 @@ install_vnkey() {
 }
 
 # Da cai roi: khong cai lai goi he thong, khong dong vao cau hinh; chi build ban moi va cai de len.
-update_vnkey() {
-    if [[ ! -f "${MANIFEST_DIR}/install_manifest.txt" ]]; then
-        warn "VnKey chua duoc cai bang script nay: chuyen sang cai dat day du"
-        install_vnkey
+update_telexkey() {
+    if [[ ! -f "${MANIFEST_DIR}/install_manifest.txt" ]] && ! old_vnkey_installed; then
+        warn "TelexKey chua duoc cai bang script nay: chuyen sang cai dat day du"
+        install_telexkey
         return
     fi
     check_compiler
     resolve_source update
     local old_version new_version
-    old_version="$(cat "${MANIFEST_DIR}/version" 2>/dev/null || echo "?")"
+    old_version="$(cat "${MANIFEST_DIR}/version" 2>/dev/null || cat "${OLD_MANIFEST_DIR}/version" 2>/dev/null || echo "?")"
     new_version="$(git -C "${ROOT}" rev-parse --short HEAD 2>/dev/null || echo "?")"
     build_and_install
+    migrate_from_vnkey
     start_fcitx5
     echo
-    info "Da cap nhat VnKey: ${old_version} -> ${new_version}"
+    info "Da cap nhat TelexKey: ${old_version} -> ${new_version}"
 }
 
 main() {
@@ -431,8 +482,8 @@ main() {
         exit 1
     }
     case "${1:-}" in
-        "") install_vnkey ;;
-        --update) update_vnkey ;;
+        "") install_telexkey ;;
+        --update) update_telexkey ;;
         --uninstall) uninstall ;;
         -h | --help) usage ;;
         *)

@@ -1,4 +1,4 @@
-fcitx5-vnkey (0.0.1) unstable; urgency=medium
+fcitx5-telexkey (0.0.1) unstable; urgency=medium
 
   * Initial release.
   * Telex input method with full NFC precomposed tone output.

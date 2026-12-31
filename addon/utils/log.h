@@ -1,6 +1,6 @@
 // addon/utils/log.h
-// Log chung cho moi file cua addon, dung he thong log cua Fcitx5 (category "vnkey").
-// Bat log debug:  make log  (hoac fcitx5 -r --verbose=vnkey=5)
+// Log chung cho moi file cua addon, dung he thong log cua Fcitx5 (category "telexkey").
+// Bat log debug:  make log  (hoac fcitx5 -r --verbose=telexkey=5)
 //
 // Quy uoc log (tieng Viet, viet hoa):
 //   [NHÃN] ...                      su kien chinh: [PHÍM] [ĐẶT-LẠI] [KÍCH-HOẠT] [KHỞI-ĐỘNG]
@@ -9,9 +9,9 @@
 //   - TÊN, GIÁ-TRỊ co dinh viet hoa, noi bang gach ngang, khong dau cach: CÁCH = BACKSPACE-GIẢ
 //   - dau = co dau cach hai ben; cac truong cach nhau HAI dau cach
 //   - Du lieu dong (ten phim, frontend, chu nguoi dung go) giu nguyen; chu go trong ngoac kep
-//   - Xem dep (bo tien to Fcitx5, to mau): make log, hoac  addon/utils/vnkey-log.sh < file.log
+//   - Xem dep (bo tien to Fcitx5, to mau): make log, hoac  addon/utils/telexkey-log.sh < file.log
 //
-//   VNKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << n << "  CHÈN = \"" << text << "\"";
+//   TELEXKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << n << "  CHÈN = \"" << text << "\"";
 //
 // Core khong dung file nay: core thuan C++, khong phu thuoc Fcitx5.
 // Chu nguoi dung go chi duoc ghi o muc Debug (mac dinh tat), khong ghi o Info tro len.
@@ -29,8 +29,8 @@ namespace fcitx {
     class InputContext;
 } // namespace fcitx
 
-namespace vnkey {
-    FCITX_DECLARE_LOG_CATEGORY(vnkey_log);
+namespace telexkey {
+    FCITX_DECLARE_LOG_CATEGORY(telexkey_log);
 
     // Mo ta surrounding text cua input context cho log: app co ho tro khong, con tro o dau,
     // va mot doan chu ngay truoc con tro (de doi chieu voi chu bo go nghi la dang hien).
@@ -49,8 +49,8 @@ namespace vnkey {
 
     // Ten de doc cua Action thay vi so.
     const char* actionName(engine::Action action);
-} // namespace vnkey
+} // namespace telexkey
 
-#define VNKEY_DEBUG() FCITX_LOGC(::vnkey::vnkey_log, Debug)
-#define VNKEY_INFO()  FCITX_LOGC(::vnkey::vnkey_log, Info)
-#define VNKEY_WARN()  FCITX_LOGC(::vnkey::vnkey_log, Warn)
+#define TELEXKEY_DEBUG() FCITX_LOGC(::telexkey::telexkey_log, Debug)
+#define TELEXKEY_INFO()  FCITX_LOGC(::telexkey::telexkey_log, Info)
+#define TELEXKEY_WARN()  FCITX_LOGC(::telexkey::telexkey_log, Warn)

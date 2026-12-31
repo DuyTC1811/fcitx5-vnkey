@@ -12,9 +12,9 @@
 // State theo tung InputContext (moi o nhap lieu / cua so co buffer rieng).
 // InputProcessor va DirectOutput la lop core thuan, khong the ke thua lop cua Fcitx5,
 // nen ta boc chung vao mot InputContextProperty de Fcitx5 quan ly vong doi.
-class VnKeyState final : public fcitx::InputContextProperty {
+class TelexKeyState final : public fcitx::InputContextProperty {
 public:
-    VnKeyState() : processor_(engine::makeTelex()) {}
+    TelexKeyState() : processor_(engine::makeTelex()) {}
 
     void reset() {
         processor_.reset();
@@ -32,9 +32,9 @@ public:
     engine::DirectOutput output_; // go thang bang backspace gia: nho chu da dua vao app
 };
 
-class VnKeyEngine final : public fcitx::InputMethodEngine {
+class TelexKeyEngine final : public fcitx::InputMethodEngine {
 public:
-    explicit VnKeyEngine(fcitx::Instance* instance);
+    explicit TelexKeyEngine(fcitx::Instance* instance);
 
     void keyEvent(const fcitx::InputMethodEntry& entry, fcitx::KeyEvent& keyEvent) override;
 
@@ -43,12 +43,12 @@ public:
     void activate(const fcitx::InputMethodEntry& entry, fcitx::InputContextEvent& event) override;
 
 private:
-    fcitx::FactoryFor<VnKeyState> factory_;
+    fcitx::FactoryFor<TelexKeyState> factory_;
 };
 
-class VnKeyEngineFactory final : public fcitx::AddonFactory {
+class TelexKeyEngineFactory final : public fcitx::AddonFactory {
 public:
     fcitx::AddonInstance* create(fcitx::AddonManager* manager) override {
-        return new VnKeyEngine(manager->instance());
+        return new TelexKeyEngine(manager->instance());
     }
 };

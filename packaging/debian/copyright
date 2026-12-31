@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: fcitx5-vnkey
+Upstream-Name: fcitx5-telexkey
 Upstream-Contact: Duy Tran <duytran.81811@gmail.com>
-Source: https://github.com/duytran/fcitx5-vnkey
+Source: https://github.com/DuyTC1811/fcitx5-telexkey
 
 Files: *
 Copyright: 2026 Duy Tran <duytran.81811@gmail.com>

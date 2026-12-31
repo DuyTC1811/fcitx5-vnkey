@@ -11,7 +11,7 @@
 
 #include <fcitx/inputcontext.h>
 
-namespace vnkey {
+namespace telexkey {
     enum class ClientRoute {
         GNOME_SHELL, // frontend ibus, ten app rong: moi app qua gnome-shell dung chung mot IC
         IBUS,        // frontend ibus co ten app (ibus-daemon khac gnome-shell)
@@ -64,4 +64,4 @@ namespace vnkey {
         }
         return "?";
     }
-} // namespace vnkey
+} // namespace telexkey

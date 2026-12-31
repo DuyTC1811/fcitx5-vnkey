@@ -12,8 +12,8 @@
 #include "engine.h"
 #include "utils/client_route.h"
 
-namespace vnkey {
-    FCITX_DEFINE_LOG_CATEGORY(vnkey_log, "vnkey");
+namespace telexkey {
+    FCITX_DEFINE_LOG_CATEGORY(telexkey_log, "telexkey");
 
     std::string describeSurrounding(const fcitx::InputContext* ic) {
         constexpr size_t kContext = 20; // so ky tu truoc con tro dua vao log
@@ -145,4 +145,4 @@ namespace vnkey {
         }
         return "?";
     }
-} // namespace vnkey
+} // namespace telexkey

@@ -1,4 +1,4 @@
-Source: fcitx5-vnkey
+Source: fcitx5-telexkey
 Section: utils
 Priority: optional
 Maintainer: Duy Tran <duytran.81811@gmail.com>
@@ -11,19 +11,19 @@ Build-Depends: debhelper-compat (= 13),
                libfcitx5config-dev,
                libfcitx5utils-dev
 Standards-Version: 4.7.0
-Homepage: https://github.com/duytran/fcitx5-vnkey
-Vcs-Git: https://github.com/duytran/fcitx5-vnkey.git
-Vcs-Browser: https://github.com/duytran/fcitx5-vnkey
+Homepage: https://github.com/DuyTC1811/fcitx5-telexkey
+Vcs-Git: https://github.com/DuyTC1811/fcitx5-telexkey.git
+Vcs-Browser: https://github.com/DuyTC1811/fcitx5-telexkey
 Rules-Requires-Root: no
 
-Package: fcitx5-vnkey
+Package: fcitx5-telexkey
 Architecture: any
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          fcitx5 (>= 5.0.0)
 Enhances: fcitx5
 Description: Vietnamese input method (Telex) for Fcitx5
- fcitx5-vnkey is a Vietnamese input method engine for the Fcitx5
+ fcitx5-telexkey is a Vietnamese input method engine for the Fcitx5
  input method framework. It supports the Telex typing method with
  full NFC precomposed Unicode output.
  .

@@ -1,4 +1,4 @@
-#include "vnkey.h"
+#include "telexkey.h"
 #include "keymap.h"
 
 #include <optional>
@@ -13,7 +13,7 @@
 #include "utils/log.h"
 
 using namespace fcitx;
-using vnkey::describeSurrounding;
+using telexkey::describeSurrounding;
 
 namespace {
     // Phim Backspace gia PHAI co keycode that: tren GNOME Wayland (frontend IBus) va
@@ -30,25 +30,25 @@ namespace {
 
     // Truoc khi go mot chu cai: nap lai tu ngay truoc con tro (sau Backspace, click chuot...)
     // de van them dau duoc ("viê|" + "tj" -> "việt"). Chi chu cai a-z, khong dau cau/so.
-    void resumeWordBeforeCursor(InputContext* ic, VnKeyState& state, const engine::KeyInput& key) {
+    void resumeWordBeforeCursor(InputContext* ic, TelexKeyState& state, const engine::KeyInput& key) {
         const bool latinLetter = (key.ch >= U'a' && key.ch <= U'z') || (key.ch >= U'A' && key.ch <= U'Z');
         if (!latinLetter || key.ctrlOrAlt || !state.processor_.empty() || !canDeleteSurrounding(ic)) {
             return;
         }
         const SurroundingText& st = ic->surroundingText();
         if (st.cursor() != st.anchor()) {
-            VNKEY_DEBUG() << "   ↳ NẠP-LẠI  BỎ-QUA = ĐANG-CHỌN-CHỮ";
+            TELEXKEY_DEBUG() << "   ↳ NẠP-LẠI  BỎ-QUA = ĐANG-CHỌN-CHỮ";
             return; // dang chon chu: go se thay the vung chon
         }
         const std::u32string text = engine::fromUtf8(st.text());
         if (st.cursor() > text.size()) {
-            VNKEY_WARN() << "   ↳ NẠP-LẠI  LỖI = CON-TRỎ-NGOÀI-ĐOẠN-CHỮ  CON-TRỎ = " << st.cursor()
+            TELEXKEY_WARN() << "   ↳ NẠP-LẠI  LỖI = CON-TRỎ-NGOÀI-ĐOẠN-CHỮ  CON-TRỎ = " << st.cursor()
                          << "  ĐỘ-DÀI = " << text.size();
             return;
         }
         const bool resumed =
                 engine::resumeWord(state.processor_, state.output_, std::u32string_view(text).substr(0, st.cursor()));
-        VNKEY_DEBUG() << "   ↳ NẠP-LẠI  KẾT-QUẢ = " << vnkey::yesNo(resumed) << "  ĐANG-HIỆN = \""
+        TELEXKEY_DEBUG() << "   ↳ NẠP-LẠI  KẾT-QUẢ = " << telexkey::yesNo(resumed) << "  ĐANG-HIỆN = \""
                       << engine::toUtf8(state.output_.shown()) << "\"  " << describeSurrounding(ic);
     }
 
@@ -56,8 +56,8 @@ namespace {
     // kien trong luc xu ly phim. Chan them lan nua tren cung IC thi Fcitx5 nem invalid_argument
     // ("setBlockEventToClient has invalid argument") va abort ca tien trinh: moi app mat ban phim.
     bool frontendBlocksEvents(const InputContext* ic) {
-        const vnkey::ClientRoute route = vnkey::detectClientRoute(ic);
-        return route == vnkey::ClientRoute::XIM || route == vnkey::ClientRoute::GTK3_MODULE;
+        const telexkey::ClientRoute route = telexkey::detectClientRoute(ic);
+        return route == telexkey::ClientRoute::XIM || route == telexkey::ClientRoute::GTK3_MODULE;
     }
 
     // Terminal GTK4 (frontend dbus) khong gui surrounding text va module GTK4 bo qua phim gia:
@@ -79,7 +79,7 @@ namespace {
         FAKE_KEYS,        // Backspace GIẢ VÀ CHỮ MỚI ĐỀU LÀ PHÍM GIẢ, KHÔNG COMMIT
     };
 
-    // Chon cach sua chu theo DUONG app noi voi Fcitx5 (vnkey::detectClientRoute), khong theo
+    // Chon cach sua chu theo DUONG app noi voi Fcitx5 (telexkey::detectClientRoute), khong theo
     // ten tung app. Chi nhom GTK4 khong co surrounding text moi can biet ten (terminal hay khong).
     EditMethod chooseEditMethod(InputContext* ic, const engine::Edit& edit) {
         if (ic->capabilityFlags().test(CapabilityFlag::SurroundingText)) {
@@ -91,12 +91,12 @@ namespace {
             }
             return EditMethod::FAKE_BACKSPACE; // surrounding tam thoi khong hop le
         }
-        switch (vnkey::detectClientRoute(ic)) {
-            case vnkey::ClientRoute::GTK3_MODULE:
+        switch (telexkey::detectClientRoute(ic)) {
+            case telexkey::ClientRoute::GTK3_MODULE:
                 // Phim gia xep hang GDK nhung commit di ngay -> gui CA chu moi bang phim gia,
                 // ke ca khi chi chen: commit chen ngang se vuot len truoc phim gia dang cho.
                 return EditMethod::FAKE_KEYS;
-            case vnkey::ClientRoute::GTK4_MODULE:
+            case telexkey::ClientRoute::GTK4_MODULE:
                 if (edit.backspaces == 0) {
                     return EditMethod::INSERT_ONLY;
                 }
@@ -150,7 +150,7 @@ namespace {
             return;
         }
         const EditMethod method = chooseEditMethod(ic, edit);
-        VNKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << edit.backspaces << "  CHÈN = \"" << edit.insert
+        TELEXKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << edit.backspaces << "  CHÈN = \"" << edit.insert
                       << "\"  CÁCH = " << editMethodName(method) << "  " << describeSurrounding(ic);
         std::optional<InputContextEventBlocker> blocker;
         if (!frontendBlocksEvents(ic)) {
@@ -184,21 +184,21 @@ namespace {
     }
 } // namespace
 
-VnKeyEngine::VnKeyEngine(Instance* instance) : factory_([](InputContext&) { return new VnKeyState(); }) {
-    instance->inputContextManager().registerProperty("vnkeyState", &factory_);
-    VNKEY_INFO() << "[KHỞI-ĐỘNG] ĐÃ-NẠP = VNKEY  KIỂU-GÕ = TELEX  HIỂN-THỊ = GÕ-THẲNG";
+TelexKeyEngine::TelexKeyEngine(Instance* instance) : factory_([](InputContext&) { return new TelexKeyState(); }) {
+    instance->inputContextManager().registerProperty("telexkeyState", &factory_);
+    TELEXKEY_INFO() << "[KHỞI-ĐỘNG] ĐÃ-NẠP = TELEXKEY  KIỂU-GÕ = TELEX  HIỂN-THỊ = GÕ-THẲNG";
 }
 
-void VnKeyEngine::activate(const InputMethodEntry&, InputContextEvent& event) {
-    VNKEY_DEBUG() << "[KÍCH-HOẠT] " << vnkey::describeInputContext(event.inputContext());
+void TelexKeyEngine::activate(const InputMethodEntry&, InputContextEvent& event) {
+    TELEXKEY_DEBUG() << "[KÍCH-HOẠT] " << telexkey::describeInputContext(event.inputContext());
     event.inputContext()->propertyFor(&factory_)->reset();
 }
 
 // Doi focus / click chuot / doi bo go: chu da nam trong app nen khong mat gi,
 // chi can quen tu dang go de khong xoa nham cho khac.
-void VnKeyEngine::reset(const InputMethodEntry&, InputContextEvent& event) {
+void TelexKeyEngine::reset(const InputMethodEntry&, InputContextEvent& event) {
     auto* state = event.inputContext()->propertyFor(&factory_);
-    VNKEY_DEBUG() << "[ĐẶT-LẠI] SỰ-KIỆN = " << vnkey::eventName(event.type()) << "  ĐANG-HIỆN = \""
+    TELEXKEY_DEBUG() << "[ĐẶT-LẠI] SỰ-KIỆN = " << telexkey::eventName(event.type()) << "  ĐANG-HIỆN = \""
                   << engine::toUtf8(state->output_.shown()) << "\"";
     // Firefox (module GTK cua Fcitx5) goi reset sau MOI phim no tu xu ly. Xoa sach thi phim
     // sau khong nap lai duoc tu: "coongj" ra nguyen "coongj". Chi mat focus moi xoa sach.
@@ -209,7 +209,7 @@ void VnKeyEngine::reset(const InputMethodEntry&, InputContextEvent& event) {
     }
 }
 
-void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
+void TelexKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     if (keyEvent.isRelease()) {
         return;
     }
@@ -224,15 +224,15 @@ void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     auto* state = ic->propertyFor(&factory_);
 
     // Log theo nhom: dong [PHÍM] roi cac dong "↳" la nhung gi xay ra voi phim do.
-    VNKEY_DEBUG() << "[PHÍM] " << keyEvent.key().toString();
+    TELEXKEY_DEBUG() << "[PHÍM] " << keyEvent.key().toString();
 
     // Ranh gioi addon -> core: dich phim Fcitx5 sang kieu thuan cua core.
     const engine::KeyInput key = toKeyInput(keyEvent.key());
     resumeWordBeforeCursor(ic, *state, key);
     const engine::Result result = state->processor_.process(key);
     const engine::Edit edit = state->output_.apply(result, key);
-    VNKEY_DEBUG() << "   ↳ XỬ-LÝ    " << vnkey::actionName(result.action) << "  CHỮ = \"" << result.text
-                  << "\"  NUỐT-PHÍM = " << vnkey::yesNo(edit.consumeKey);
+    TELEXKEY_DEBUG() << "   ↳ XỬ-LÝ    " << telexkey::actionName(result.action) << "  CHỮ = \"" << result.text
+                  << "\"  NUỐT-PHÍM = " << telexkey::yesNo(edit.consumeKey);
 
     applyEdit(ic, edit);
     if (edit.consumeKey) {
@@ -241,4 +241,4 @@ void VnKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     // Khong filterAndAccept -> app nhan phim goc (chu thuong, Space, Enter/Tab/Ctrl+..., phim khong xu ly)
 }
 
-FCITX_ADDON_FACTORY(VnKeyEngineFactory);
+FCITX_ADDON_FACTORY(TelexKeyEngineFactory);

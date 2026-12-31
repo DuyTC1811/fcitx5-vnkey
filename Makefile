@@ -9,8 +9,8 @@ NPROC   := $(shell nproc)
 PREFIX  ?= /usr
 
 # Log debug: thu muc rieng cua user trong RAM (tmpfs, quyen 700), tu mat khi dang xuat/khoi dong lai.
-LOG_DIR  := $(or $(XDG_RUNTIME_DIR),/tmp)/fcitx5-vnkey
-LOG_FILE := $(LOG_DIR)/vnkey.log
+LOG_DIR  := $(or $(XDG_RUNTIME_DIR),/tmp)/fcitx5-telexkey
+LOG_FILE := $(LOG_DIR)/telexkey.log
 
 .DEFAULT_GOAL := all
 .PHONY: all help build test asan check release install restart log log-off rebuild clean
@@ -49,12 +49,12 @@ restart: ## Khoi dong lai Fcitx5 de nap addon vua cai
 	fcitx5 -rd
 
 # Log ghi MOI chu ban go (ca mat khau neu app khong bao o mat khau) -> nho `make log-off`.
-log: ## Khoi dong lai Fcitx5 co log debug VnKey va xem truc tiep (Ctrl+C: thoi xem, log van ghi)
+log: ## Khoi dong lai Fcitx5 co log debug TelexKey va xem truc tiep (Ctrl+C: thoi xem, log van ghi)
 	@mkdir -p -m 700 $(LOG_DIR)
-	@umask 077; setsid fcitx5 -r --verbose=vnkey=5 > $(LOG_FILE) 2>&1 < /dev/null &
+	@umask 077; setsid fcitx5 -r --verbose=telexkey=5 > $(LOG_FILE) 2>&1 < /dev/null &
 	@sleep 1
 	@echo "Log: $(LOG_FILE)  (trong RAM, tu xoa khi khoi dong lai). Tat log: make log-off"
-	@tail -n +1 -f $(LOG_FILE) | addon/utils/vnkey-log.sh
+	@tail -n +1 -f $(LOG_FILE) | addon/utils/telexkey-log.sh
 
 log-off: ## Tat log debug (khoi dong lai Fcitx5 binh thuong) va xoa file log
 	fcitx5 -rd
