@@ -400,9 +400,9 @@ install_vnkey() {
     start_fcitx5
 
     echo
-    info "Xong! Nhan Ctrl+Space de bat/tat tieng Viet (go Telex: Vieetj -> Việt)."
+    info "ĐÃ CÀI XONG! NHẤN Ctrl+Space ĐỂ BẬT/TẮT TIẾNG VIỆT (GÕ Telex: Vieetj -> Việt)."
     if ((NEED_RELOGIN)); then
-        warn "Lan dau cai: hay DANG XUAT roi dang nhap lai de app nhan bien moi truong moi."
+        warn "LẦN ĐẦU CÀI ĐẶT: HÃY ĐĂNG XUẤT RỒI ĐĂNG NHẬP LẠI ĐỂ APP NHẬN BIẾN MÔI TRƯỜNG MỚI"
     fi
 }
 
