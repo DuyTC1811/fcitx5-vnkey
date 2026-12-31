@@ -2,9 +2,9 @@
 # install.sh — Cai dat bo go tieng Viet TelexKey cho nguoi dung cuoi, chay xong la go duoc.
 #
 # Cai bang mot lenh (khong can clone truoc):
-#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash -s -- --update
-#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/telexkey/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/telexkey/main/install.sh | bash -s -- --update
+#   curl -fsSL https://raw.githubusercontent.com/DuyTC1811/telexkey/main/install.sh | bash -s -- --uninstall
 # Hoac trong thu muc ma nguon:
 #   ./install.sh              cai dat (hoi mat khau sudo khi can)
 #   ./install.sh --update     lay ma nguon moi nhat, build va cai lai
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 # Ca script nam trong cac ham, chi chay o dong cuoi: tai qua curl bi dut giua chung thi khong chay gi.
-REPO_URL="${TELEXKEY_REPO:-https://github.com/DuyTC1811/fcitx5-telexkey.git}"
+REPO_URL="${TELEXKEY_REPO:-https://github.com/DuyTC1811/telexkey.git}"
 REPO_REF="${TELEXKEY_REF:-main}"
 SOURCE_CACHE="${XDG_CACHE_HOME:-${HOME}/.cache}/fcitx5-telexkey"
 ROOT=""      # thu muc ma nguon, xac dinh trong main()

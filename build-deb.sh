@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build-deb.sh — Build goi .deb tu monorepo fcitx5-telexkey.
+# build-deb.sh — Build goi .deb tu ma nguon telexkey.
 # dpkg-buildpackage yeu cau thu muc debian/ nam o ROOT cua source tree,
 # nen script nay copy packaging/debian -> debian/, build, roi don dep.
 set -euo pipefail

@@ -11,9 +11,9 @@ Build-Depends: debhelper-compat (= 13),
                libfcitx5config-dev,
                libfcitx5utils-dev
 Standards-Version: 4.7.0
-Homepage: https://github.com/DuyTC1811/fcitx5-telexkey
-Vcs-Git: https://github.com/DuyTC1811/fcitx5-telexkey.git
-Vcs-Browser: https://github.com/DuyTC1811/fcitx5-telexkey
+Homepage: https://github.com/DuyTC1811/telexkey
+Vcs-Git: https://github.com/DuyTC1811/telexkey.git
+Vcs-Browser: https://github.com/DuyTC1811/telexkey
 Rules-Requires-Root: no
 
 Package: fcitx5-telexkey

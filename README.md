@@ -1,4 +1,4 @@
-# fcitx5-telexkey
+# telexkey
 
 Bộ gõ tiếng Việt kiểu **không gạch chân** trên Linux.
 
@@ -7,7 +7,7 @@ Bộ gõ tiếng Việt kiểu **không gạch chân** trên Linux.
 Một lệnh, chạy bằng user thường (không dùng `sudo`, script tự hỏi mật khẩu khi cần):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/DuyTC1811/telexkey/main/install.sh | bash
 ```
 
 Cài xong, **đăng xuất rồi đăng nhập lại** một lần, sau đó nhấn `Ctrl+Space` để bật/tắt tiếng Việt.
@@ -15,8 +15,8 @@ Cài xong, **đăng xuất rồi đăng nhập lại** một lần, sau đó nh�
 Cập nhật hoặc gỡ cài đặt:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash -s -- --update
-curl -fsSL https://raw.githubusercontent.com/DuyTC1811/fcitx5-telexkey/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/DuyTC1811/telexkey/main/install.sh | bash -s -- --update
+curl -fsSL https://raw.githubusercontent.com/DuyTC1811/telexkey/main/install.sh | bash -s -- --uninstall
 ```
 
 Hỗ trợ Debian/Ubuntu, Fedora và Arch ...
