@@ -31,6 +31,7 @@ MARKER="# Tao boi fcitx5-vnkey install.sh"
 CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
 PROFILE="${CONFIG_HOME}/fcitx5/profile"
 ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-vnkey.conf"
+GTK_ENV_FILE="${CONFIG_HOME}/environment.d/90-gtk-im-fcitx.conf"
 AUTOSTART_FILE="${CONFIG_HOME}/autostart/org.fcitx.Fcitx5.desktop"
 
 info() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -167,8 +168,7 @@ build_and_install() {
 # ---------------------------------------------------------------------------
 # 3. MOI TRUONG + TU CHAY
 # ---------------------------------------------------------------------------
-# Bien moi truong de app goi Fcitx5. GTK_IM_MODULE chi dat cho X11: tren Wayland
-# GTK di qua giao thuc text-input cua compositor (GNOME/KDE), dat vao de gay loi.
+# Bien moi truong de app goi Fcitx5. GTK_IM_MODULE dat rieng trong setup_gtk_im_module.
 setup_environment() {
     if [[ -f "${ENV_FILE}" ]]; then
         return
@@ -184,10 +184,25 @@ setup_environment() {
         echo "XMODIFIERS=@im=fcitx"
         echo "QT_IM_MODULE=fcitx"
         echo "SDL_IM_MODULE=fcitx"
-        if [[ "${XDG_SESSION_TYPE:-}" == "x11" ]]; then
-            echo "GTK_IM_MODULE=fcitx"
-        fi
     } >"${ENV_FILE}"
+    NEED_RELOGIN=1
+}
+
+# App GTK noi thang voi Fcitx5 (frontend dbus) thay vi qua gnome-shell (frontend ibus).
+# Nho vay bo go biet ten app (vi du org.gnome.Terminal) va app bat KeyEventOrderFix:
+# Backspace gia va chu commit den app dung thu tu, nen terminal GTK go dung.
+# Ghi file rieng (khong gop vao ENV_FILE) vi ENV_FILE bi bo qua khi im-config da dat bien.
+setup_gtk_im_module() {
+    if [[ -f "${GTK_ENV_FILE}" || "${GTK_IM_MODULE:-}" == "fcitx" ]]; then
+        return
+    fi
+    info "Cho app GTK noi thang voi Fcitx5: ${GTK_ENV_FILE}"
+    mkdir -p "$(dirname "${GTK_ENV_FILE}")"
+    {
+        echo "${MARKER}"
+        echo "# App GTK noi thang voi Fcitx5 (frontend dbus) thay vi qua gnome-shell"
+        echo "GTK_IM_MODULE=fcitx"
+    } >"${GTK_ENV_FILE}"
     NEED_RELOGIN=1
 }
 
@@ -291,7 +306,7 @@ uninstall() {
         warn "Khong thay ${manifest}: VnKey chua duoc cai bang script nay"
     fi
     local f
-    for f in "${ENV_FILE}" "${AUTOSTART_FILE}"; do
+    for f in "${ENV_FILE}" "${GTK_ENV_FILE}" "${AUTOSTART_FILE}"; do
         if [[ -f "${f}" ]] && grep -qxF "${MARKER}" "${f}"; then
             rm -f "${f}"
             info "Da xoa ${f}"
@@ -320,6 +335,7 @@ install_vnkey() {
     resolve_source
     build_and_install
     setup_environment
+    setup_gtk_im_module
     setup_autostart
 
     stop_fcitx5

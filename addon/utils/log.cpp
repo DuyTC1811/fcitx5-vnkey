@@ -2,6 +2,7 @@
 #include "utils/log.h"
 
 #include <algorithm>
+#include <iomanip>
 
 #include <fcitx/event.h>
 #include <fcitx/inputcontext.h>
@@ -12,7 +13,7 @@
 namespace vnkey {
     FCITX_DEFINE_LOG_CATEGORY(vnkey_log, "vnkey");
 
-    std::string describeSurrounding(fcitx::InputContext* ic) {
+    std::string describeSurrounding(const fcitx::InputContext* ic) {
         constexpr size_t kContext = 20; // so ky tu truoc con tro dua vao log
 
         if (!ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
@@ -35,8 +36,7 @@ namespace vnkey {
         const std::string& program = ic->program();
         return "CHƯƠNG-TRÌNH = " + (program.empty() ? std::string("KHÔNG-RÕ") : program) +
                "  FRONTEND = " + std::string(ic->frontendName()) +
-               "  SURROUNDING = " + yesNo(caps.test(fcitx::CapabilityFlag::SurroundingText)) +
-               "  MẬT-KHẨU = " + yesNo(caps.test(fcitx::CapabilityFlag::Password));
+               "  SURROUNDING = " + yesNo(caps.test(fcitx::CapabilityFlag::SurroundingText));
     }
 
     const char* yesNo(const bool value) {

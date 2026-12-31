@@ -34,7 +34,7 @@ namespace vnkey {
 
     // Mo ta surrounding text cua input context cho log: app co ho tro khong, con tro o dau,
     // va mot doan chu ngay truoc con tro (de doi chieu voi chu bo go nghi la dang hien).
-    std::string describeSurrounding(fcitx::InputContext* ic);
+    std::string describeSurrounding(const fcitx::InputContext* ic);
 
     // Mo ta input context cho log: chuong trinh, frontend (ibus/dbus/wayland/xim...) va
     // cac kha nang quan trong cho go thang.
