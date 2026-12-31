@@ -37,7 +37,8 @@ namespace vnkey {
     std::string describeSurrounding(const fcitx::InputContext* ic);
 
     // Mo ta toan bo input context cho log: uuid, chuong trinh, frontend (ibus/dbus/wayland/xim...),
-    // toolkit doan duoc, display, focus, preedit, vi tri con tro, moi capability flag, surrounding.
+    // duong app noi voi Fcitx5 (client_route.h), display, focus, preedit, vi tri con tro,
+    // moi capability flag, surrounding.
     std::string describeInputContext(const fcitx::InputContext* ic);
 
     // "CÓ" / "KHÔNG" cho gia tri dung/sai trong log.
@@ -53,4 +54,3 @@ namespace vnkey {
 #define VNKEY_DEBUG() FCITX_LOGC(::vnkey::vnkey_log, Debug)
 #define VNKEY_INFO()  FCITX_LOGC(::vnkey::vnkey_log, Info)
 #define VNKEY_WARN()  FCITX_LOGC(::vnkey::vnkey_log, Warn)
-#define VNKEY_ERROR() FCITX_LOGC(::vnkey::vnkey_log, Error)

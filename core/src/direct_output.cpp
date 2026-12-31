@@ -108,17 +108,18 @@ namespace engine {
             const char32_t base = splitTone(toLowerVi(c)).first;
             return (base >= U'a' && base <= U'z') || std::u32string_view(U"ăâêôơưđ").contains(base);
         }
-    } // namespace
 
-    std::u32string_view lastWord(const std::u32string_view textBeforeCursor) {
-        constexpr size_t maxLength = 10; // tu tieng Viet dai nhat ~7 ky tu ("nghiêng")
-        size_t start = textBeforeCursor.size();
-        while (start > 0 && isWordLetter(textBeforeCursor[start - 1])) {
-            --start;
+        // Tu (chu cai Latin/tieng Viet) nam sat ngay truoc con tro; rong neu khong co hoac qua dai.
+        std::u32string_view lastWord(const std::u32string_view textBeforeCursor) {
+            constexpr size_t maxLength = 10; // tu tieng Viet dai nhat ~7 ky tu ("nghiêng")
+            size_t start = textBeforeCursor.size();
+            while (start > 0 && isWordLetter(textBeforeCursor[start - 1])) {
+                --start;
+            }
+            const std::u32string_view word = textBeforeCursor.substr(start);
+            return word.size() <= maxLength ? word : std::u32string_view{};
         }
-        const std::u32string_view word = textBeforeCursor.substr(start);
-        return word.size() <= maxLength ? word : std::u32string_view{};
-    }
+    } // namespace
 
     bool resumeWord(InputProcessor& processor, DirectOutput& output, const std::u32string_view textBeforeCursor) {
         if (!processor.empty()) {

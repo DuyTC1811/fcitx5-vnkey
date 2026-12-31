@@ -66,9 +66,6 @@ namespace engine {
         std::u32string tail_;
     };
 
-    // Tu (chu cai Latin/tieng Viet) nam sat ngay truoc con tro; rong neu khong co hoac qua dai.
-    [[nodiscard]] std::u32string_view lastWord(std::u32string_view textBeforeCursor);
-
     // Nap lai tu ngay truoc con tro de go tiep: "viê|" + "tj" -> "việt".
     // Chi chay khi bo go dang khong go tu nao, VA chu truoc con tro app bao khop voi
     // knownTail(): app gui surrounding text cu (LibreOffice cham vai phim) thi bo qua,

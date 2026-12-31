@@ -24,7 +24,7 @@ namespace {
 
     // App co gui surrounding text (o nhap GTK/Qt, trinh duyet...) thi hieu duoc lenh
     // xoa chu truc tiep. Terminal va app cu thi khong -> phai dung Backspace gia.
-    bool canDeleteSurrounding(InputContext* ic) {
+    bool canDeleteSurrounding(const InputContext* ic) {
         return ic->capabilityFlags().test(CapabilityFlag::SurroundingText) && ic->surroundingText().isValid();
     }
 
@@ -52,22 +52,12 @@ namespace {
                       << engine::toUtf8(state.output_.shown()) << "\"  " << describeSurrounding(ic);
     }
 
-    // GO THANG: khong preedit, chu nam that trong app (khong gach chan).
-    // Xoa phan cu roi commit phan moi. Hai cach xoa:
-    //   - deleteSurroundingText: app xoa + chen trong CUNG mot lan cap nhat -> dung thu tu,
-    //     khong khung. Tren GNOME Wayland, phim gia di vong qua hang doi su kien cua
-    //     compositor nen den SAU chu commit (chu bi du) va gay khung.
-    //   - Backspace gia: chi dung khi app khong ho tro cach tren (terminal...).
-    // InputContextEventBlocker gom cac su kien lai va gui cho app theo dung thu tu.
-    //
-    // Frontend xim, va dbus khi app bat KeyEventOrderFix (module GTK/Qt cua Fcitx5), da tu
-    // chan su kien trong luc xu ly phim. Chan them lan nua tren cung IC thi Fcitx5 nem
-    // invalid_argument ("setBlockEventToClient has invalid argument") va abort ca tien trinh:
-    // moi app mat ban phim. Vi vay chi tu chan khi frontend chua chan.
+    // Frontend xim, va module GTK3 cua Fcitx5 (frontend dbus + KeyEventOrderFix), da tu chan su
+    // kien trong luc xu ly phim. Chan them lan nua tren cung IC thi Fcitx5 nem invalid_argument
+    // ("setBlockEventToClient has invalid argument") va abort ca tien trinh: moi app mat ban phim.
     bool frontendBlocksEvents(const InputContext* ic) {
-        const std::string_view frontend = ic->frontendName();
-        return frontend == "xim" ||
-               (frontend == "dbus" && ic->capabilityFlags().test(CapabilityFlag::KeyEventOrderFix));
+        const vnkey::ClientRoute route = vnkey::detectClientRoute(ic);
+        return route == vnkey::ClientRoute::XIM || route == vnkey::ClientRoute::GTK3_MODULE;
     }
 
     // Terminal GTK4 (frontend dbus) khong gui surrounding text va module GTK4 bo qua phim gia:
@@ -84,9 +74,9 @@ namespace {
     enum class EditMethod {
         INSERT_ONLY,      // KHÔNG CẦN XOÁ, CHỈ COMMIT CHỮ MỚI
         SURROUNDING_TEXT, // APP TỰ XOÁ THEO LỆNH deleteSurroundingText, RỒI COMMIT
-        DEL_IN_COMMIT,    // terminal: KÝ TỰ DEL (0x7F) NẰM NGAY ĐẦU CUỐI COMMIT
+        DEL_IN_COMMIT,    // terminal: KÝ TỰ DEL (0x7F) NẰM NGAY ĐẦU CHUỖI COMMIT
         FAKE_BACKSPACE,   // Backspace GIẢ, RỒI COMMIT
-        FAKE_KEYS,        // Backspace GIẢI VÀ CỮ MỚI ĐỀU LÀ PHÍM GIẢ, KHÔNG COMMIT
+        FAKE_KEYS,        // Backspace GIẢ VÀ CHỮ MỚI ĐỀU LÀ PHÍM GIẢ, KHÔNG COMMIT
     };
 
     // Chon cach sua chu theo DUONG app noi voi Fcitx5 (vnkey::detectClientRoute), khong theo
@@ -152,6 +142,9 @@ namespace {
         }
     }
 
+    // GO THANG: khong preedit, chu nam that trong app (khong gach chan). Xoa phan cu roi chen
+    // phan moi theo cach chooseEditMethod chon. InputContextEventBlocker gom cac su kien lai
+    // va gui cho app theo dung thu tu (tru khi frontend da tu chan).
     void applyEdit(InputContext* ic, const engine::Edit& edit) {
         if (edit.empty()) {
             return;
@@ -204,9 +197,9 @@ void VnKeyEngine::activate(const InputMethodEntry&, InputContextEvent& event) {
 // Doi focus / click chuot / doi bo go: chu da nam trong app nen khong mat gi,
 // chi can quen tu dang go de khong xoa nham cho khac.
 void VnKeyEngine::reset(const InputMethodEntry&, InputContextEvent& event) {
-    VNKEY_DEBUG() << "[ĐẶT-LẠI] SỰ-KIỆN = " << vnkey::eventName(event.type()) << "  ĐANG-HIỆN = \""
-                  << engine::toUtf8(event.inputContext()->propertyFor(&factory_)->output_.shown()) << "\"";
     auto* state = event.inputContext()->propertyFor(&factory_);
+    VNKEY_DEBUG() << "[ĐẶT-LẠI] SỰ-KIỆN = " << vnkey::eventName(event.type()) << "  ĐANG-HIỆN = \""
+                  << engine::toUtf8(state->output_.shown()) << "\"";
     // Firefox (module GTK cua Fcitx5) goi reset sau MOI phim no tu xu ly. Xoa sach thi phim
     // sau khong nap lai duoc tu: "coongj" ra nguyen "coongj". Chi mat focus moi xoa sach.
     if (event.type() == EventType::InputContextReset) {
