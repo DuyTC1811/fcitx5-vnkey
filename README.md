@@ -19,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/DuyTC1811/telexkey/main/install.sh 
 curl -fsSL https://raw.githubusercontent.com/DuyTC1811/telexkey/main/install.sh | bash -s -- --uninstall
 ```
 
-Hỗ trợ Debian/Ubuntu, Fedora và Arch ...
+Hỗ trợ Debian/Ubuntu, Fedora, Arch và openSUSE ...
 
 ## Giấy phép
 

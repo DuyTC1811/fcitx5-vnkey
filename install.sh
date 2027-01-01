@@ -11,10 +11,10 @@
 #   ./install.sh --uninstall  go cai dat
 #
 # Viec script lam:
-#   1. Cai Fcitx5 + git + cong cu build theo distro (Debian/Ubuntu, Fedora, Arch)
+#   1. Cai Fcitx5 + git + cong cu build theo distro (Debian/Ubuntu, Fedora, Arch, openSUSE)
 #   2. Lay ma nguon (dung thu muc chua script, hoac clone ve ~/.cache/fcitx5-telexkey),
 #      build TelexKey ban Release va cai vao /usr
-#   3. Dat bien moi truong cho Fcitx5 (neu chua co; Debian/Ubuntu: chon fcitx5 trong im-config)
+#   3. Dat bien moi truong cho Fcitx5 (neu chua co; Debian/Ubuntu: im-config, Fedora: imsettings)
 #      va cho Fcitx5 tu chay khi dang nhap
 #      Tren GNOME: cai va bat extension Input Method Panel (kimpanel) de hien "vi" tren thanh tren cung
 #   4. Them TelexKey vao danh sach bo go cua Fcitx5, roi khoi dong lai Fcitx5
@@ -35,8 +35,11 @@ PROFILE="${CONFIG_HOME}/fcitx5/profile"
 ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-telexkey.conf"
 GTK_ENV_FILE="${CONFIG_HOME}/environment.d/90-gtk-im-fcitx.conf"
 AUTOSTART_FILE="${CONFIG_HOME}/autostart/org.fcitx.Fcitx5.desktop"
-XINPUTRC="${HOME}/.xinputrc" # file cua im-config
-IM_CONFIG_PREVIOUS="${CONFIG_HOME}/fcitx5-telexkey/im-config-previous" # che do im-config truoc khi cai
+STATE_DIR="${CONFIG_HOME}/fcitx5-telexkey" # ghi nho cau hinh cu de --uninstall tra lai
+XINPUTRC="${HOME}/.xinputrc"                 # im-config (Debian/Ubuntu/Mint)
+IM_CONFIG_PREVIOUS="${STATE_DIR}/im-config-previous"
+IMSETTINGS_XINPUTRC="${CONFIG_HOME}/imsettings/xinputrc" # imsettings (Fedora)
+IMSETTINGS_PREVIOUS="${STATE_DIR}/imsettings-previous"
 KIMPANEL_UUID="kimpanel@kde.org"
 KIMPANEL_URL="https://extensions.gnome.org/extension/261/kimpanel/"
 
@@ -61,6 +64,7 @@ detect_distro() {
         *" debian "* | *" ubuntu "*) echo debian ;;
         *" fedora "* | *" rhel "*) echo fedora ;;
         *" arch "*) echo arch ;;
+        *" suse "* | *" opensuse "*) echo opensuse ;; # Tumbleweed, Leap, Slowroll
         *) echo unknown ;;
     esac
 }
@@ -87,6 +91,17 @@ install_deps() {
             ;;
         arch)
             sudo pacman -S --needed --noconfirm fcitx5 fcitx5-gtk fcitx5-qt fcitx5-configtool git cmake make gcc
+            ;;
+        opensuse)
+            # Goi -devel cua fcitx5 cai theo "cmake(Fcitx5Core)": openSUSE tu sinh ten nay cho goi
+            # co file CMake, khoi phai doan ten goi.
+            sudo zypper --non-interactive install --no-recommends \
+                fcitx5 git cmake make gcc-c++ 'cmake(Fcitx5Core)' 'cmake(Fcitx5Utils)'
+            local pkg
+            for pkg in fcitx5-gtk3 fcitx5-gtk4 fcitx5-qt5 fcitx5-qt6 fcitx5-configtool; do
+                sudo zypper --non-interactive install --no-recommends "${pkg}" >/dev/null 2>&1 ||
+                    warn "Khong cai duoc ${pkg} (bo qua)"
+            done
             ;;
         *)
             die "Distro chua duoc ho tro. Hay tu cai: fcitx5, goi -dev/-devel cua fcitx5, cmake, g++ >= 13; roi chay lai voi SKIP_DEPS=1"
@@ -246,7 +261,7 @@ setup_im_config() {
         return 0
     fi
     # Nho che do cu de --uninstall tra lai; REMOVE = truoc do chua co ~/.xinputrc
-    mkdir -p "$(dirname "${IM_CONFIG_PREVIOUS}")"
+    mkdir -p "${STATE_DIR}"
     echo "${previous:-REMOVE}" >"${IM_CONFIG_PREVIOUS}"
     NEED_RELOGIN=1
 }
@@ -260,7 +275,47 @@ restore_im_config() {
             [[ "${previous}" == "REMOVE" ]] && info "Da xoa ${XINPUTRC}" || info "Tra im-config ve che do cu: ${previous}"
         fi
     fi
-    rm -rf "$(dirname "${IM_CONFIG_PREVIOUS}")"
+    rm -f "${IM_CONFIG_PREVIOUS}"
+    rmdir "${STATE_DIR}" 2>/dev/null || true
+}
+
+# Fedora co imsettings: ~/.config/imsettings/xinputrc la link toi /etc/X11/xinit/xinput.d/<ten>.conf.
+# imsettings tu tu choi GNOME ("Current desktop isn't supported by IMSettings"): khi do bo qua,
+# bien moi truong van lay tu environment.d. Xfce, MATE, Cinnamon, KDE... thi nhan.
+current_imsettings() {
+    [[ -L "${IMSETTINGS_XINPUTRC}" ]] || return 0 # chua chon: rong
+    basename "$(readlink "${IMSETTINGS_XINPUTRC}")" .conf
+}
+
+setup_imsettings() {
+    command -v imsettings-switch >/dev/null 2>&1 || return 0
+    local previous
+    previous="$(current_imsettings)"
+    [[ "${previous}" == "fcitx5" ]] && return 0
+    if ! imsettings-switch -q fcitx5 >/dev/null 2>&1 || [[ "$(current_imsettings)" != "fcitx5" ]]; then
+        info "IMSettings khong nhan desktop nay (vi du GNOME): dung bien moi truong trong environment.d"
+        return 0
+    fi
+    info "Da chon Fcitx5 trong IMSettings: ${IMSETTINGS_XINPUTRC}"
+    mkdir -p "${STATE_DIR}"
+    echo "${previous:-REMOVE}" >"${IMSETTINGS_PREVIOUS}"
+    NEED_RELOGIN=1
+}
+
+restore_imsettings() {
+    [[ -f "${IMSETTINGS_PREVIOUS}" ]] || return 0
+    if [[ "$(current_imsettings)" == "fcitx5" ]]; then
+        local previous
+        previous="$(cat "${IMSETTINGS_PREVIOUS}")"
+        if [[ "${previous}" == "REMOVE" ]]; then
+            rm -f "${IMSETTINGS_XINPUTRC}"
+            info "Da xoa ${IMSETTINGS_XINPUTRC}"
+        elif command -v imsettings-switch >/dev/null 2>&1 && imsettings-switch -q "${previous}"; then
+            info "Tra IMSettings ve che do cu: ${previous}"
+        fi
+    fi
+    rm -f "${IMSETTINGS_PREVIOUS}"
+    rmdir "${STATE_DIR}" 2>/dev/null || true
 }
 
 setup_autostart() {
@@ -291,6 +346,7 @@ install_kimpanel_package() {
     case "$(detect_distro)" in
         debian) sudo apt-get install -y --no-install-recommends gnome-shell-extension-kimpanel >/dev/null 2>&1 ;;
         fedora) sudo dnf install -y gnome-shell-extension-kimpanel >/dev/null 2>&1 ;;
+        opensuse) sudo zypper --non-interactive install gnome-shell-extension-kimpanel >/dev/null 2>&1 ;;
         *) return 1 ;;
     esac
 }
@@ -422,6 +478,7 @@ uninstall() {
         fi
     done
     restore_im_config
+    restore_imsettings
     if pgrep -x fcitx5 >/dev/null 2>&1; then
         start_fcitx5
     fi
@@ -447,6 +504,7 @@ install_telexkey() {
     setup_environment
     setup_gtk_im_module
     setup_im_config
+    setup_imsettings
     setup_autostart
     setup_kimpanel
 
@@ -477,7 +535,8 @@ update_telexkey() {
     new_version="$(git -C "${ROOT}" rev-parse --short HEAD 2>/dev/null || echo "?")"
     build_and_install
     NEED_RELOGIN=0
-    setup_im_config # may cai truoc khi script biet im-config (Ubuntu 26) cung duoc sua
+    setup_im_config # may cai truoc khi script biet im-config/imsettings cung duoc sua
+    setup_imsettings
     start_fcitx5
     echo
     info "Da cap nhat TelexKey: ${old_version} -> ${new_version}"
