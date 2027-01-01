@@ -154,6 +154,14 @@ resolve_source() {
     BUILD_DIR="${ROOT}/build-release"
 }
 
+# Bao cho GNOME/GTK biet co icon moi trong hicolor (Icon=telexkey), khong can dang nhap lai.
+refresh_icon_cache() {
+    local dir="${PREFIX}/share/icons/hicolor"
+    if [[ -d "${dir}" ]] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        sudo gtk-update-icon-cache -q -t -f "${dir}" || true
+    fi
+}
+
 build_and_install() {
     info "Build TelexKey..."
     cmake -S "${ROOT}" -B "${BUILD_DIR}" -DCMAKE_BUILD_TYPE=Release -DENABLE_TESTS=OFF \
@@ -166,6 +174,7 @@ build_and_install() {
     sudo install -Dm644 "${BUILD_DIR}/install_manifest.txt" "${MANIFEST_DIR}/install_manifest.txt"
     # Ghi lai ban da cai (commit git) de --update bao "cu -> moi"
     git -C "${ROOT}" rev-parse --short HEAD 2>/dev/null | sudo tee "${MANIFEST_DIR}/version" >/dev/null || true
+    refresh_icon_cache
 }
 
 # ---------------------------------------------------------------------------
@@ -356,6 +365,7 @@ uninstall() {
         info "Xoa cac file da cai..."
         xargs -r -d '\n' sudo rm -f <"${manifest}"
         sudo rm -rf "${MANIFEST_DIR}"
+        refresh_icon_cache
     else
         warn "Khong thay ${manifest}: TelexKey chua duoc cai bang script nay"
     fi

@@ -31,6 +31,8 @@ target_include_directories(telexkey PRIVATE
 )
 
 # ---- Install ----
+include(GNUInstallDirs) # CMAKE_INSTALL_DATADIR
+
 # 1. Plugin .so -> /usr/lib/<arch>/fcitx5/
 install(TARGETS telexkey
         DESTINATION "${FCITX_INSTALL_ADDONDIR}")
@@ -42,3 +44,5 @@ install(FILES telexkey-addon.conf
 
 # 3. Mô tả input method -> /usr/share/fcitx5/inputmethod/telexkey.conf
 install(FILES telexkey.conf DESTINATION "${FCITX_INSTALL_PKGDATADIR}/inputmethod")
+# 4. Icon bo go (Icon=telexkey trong telexkey.conf) -> /usr/share/icons/hicolor/scalable/apps/telexkey.svg
+install(FILES icons/telexkey.svg DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")

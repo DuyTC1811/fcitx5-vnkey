@@ -44,6 +44,7 @@ release: ## Build addon ban Release de cai dat
 
 install: release ## Cai addon vao he thong (can sudo), sau do chay `make restart`
 	sudo cmake --install build-release
+	-sudo gtk-update-icon-cache -q -t -f $(PREFIX)/share/icons/hicolor
 
 restart: ## Khoi dong lai Fcitx5 de nap addon vua cai
 	fcitx5 -rd
