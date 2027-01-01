@@ -2,7 +2,6 @@
 #include "keymap.h"
 
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 
@@ -61,17 +60,6 @@ namespace {
         return route == telexkey::ClientRoute::XIM || route == telexkey::ClientRoute::GTK3_MODULE;
     }
 
-    // Terminal GTK4 (frontend dbus) khong gui surrounding text va module GTK4 bo qua phim gia:
-    // chi con cach dua ky tu DEL vao chuoi commit. Module GTK4 khong bao co Terminal nen phai
-    // nhan theo ten app (g_get_prgname(), xem dong [KÍCH-HOẠT] trong log).
-    bool isGtk4Terminal(const InputContext* ic) {
-        static const std::set<std::string> kGtk4Terminals = {
-            "org.gnome.Console", // kgx: ten doan, chua kiem tra bang log
-            "org.gnome.Ptyxis",  // ptyxis: ten doan, chua kiem tra bang log
-        };
-        return kGtk4Terminals.contains(ic->program());
-    }
-
     enum class EditMethod {
         INSERT_ONLY,      // KHÔNG CẦN XOÁ, CHỈ COMMIT CHỮ MỚI
         SURROUNDING_TEXT, // APP TỰ XOÁ THEO LỆNH deleteSurroundingText, RỒI COMMIT
@@ -120,8 +108,17 @@ namespace {
                 if (edit.backspaces == 0) {
                     return EditMethod::INSERT_ONLY;
                 }
-                // Module GTK4 bo qua phim gia: terminal thi dung DEL, app khac chua co cach.
-                return isGtk4Terminal(ic) ? EditMethod::DEL_IN_COMMIT : EditMethod::FAKE_BACKSPACE;
+                if (ic->capabilityFlags().test(CapabilityFlag::SurroundingText)) {
+                    // O nhap chu GTK4 bao surrounding LỆCH: module GTK4 BỎ QUA PHÍM GIẢ, DEL THÌ
+                    // HIỆN THÀNH KÝ TỰ RAC -> VẪN XOÁ TRỰC TIẾP LÀ IT SAI NHẤT.
+                    return canDeleteSurrounding(ic) ? EditMethod::SURROUNDING_TEXT : EditMethod::FAKE_BACKSPACE;
+                }
+                // Den day la app GTK4 KHONG co surrounding text. O nhap chu GTK4 (GtkText, GtkTextView)
+                // luon tra loi retrieve-surrounding nen co SurroundingText; chi widget terminal (VTE,
+                // Ghostty...) thi khong -> coi la terminal, du ten app la gi (org.gnome.Console,
+                // Ptyxis, Velocitty cua Linux Mint...). Module GTK4 bo qua phim gia nen chi con cach
+                // ĐƯA KÝ TỰ DEL VÀO CHUỖI COMMIT: SHELL HIỂU DEL LÀ XOÁ MỘT KÝ TỰ.
+                return EditMethod::DEL_IN_COMMIT;
             default:
                 return edit.backspaces == 0 ? EditMethod::INSERT_ONLY : EditMethod::FAKE_BACKSPACE;
         }
