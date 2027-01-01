@@ -329,3 +329,20 @@ TEST(ResumeWord, ContinuesWordWithUHornO) {
     // App dang co "huơ" truoc con tro; go them thanh hoi phai ra "huở", khong thanh "hưở".
     EXPECT_EQ(typed("huow <BS>r"), std::string("huở"));
 }
+
+TEST(Typing, MixedSentenceInEveryApp) {
+    for (const auto app: {test::App::SurroundingText, test::App::LaggingSurroundingText, test::App::Terminal}) {
+        EXPECT_EQ(Session(app).type("Tooi dduwowcj user goij, thuowr ddos (vieetj).").screen(),
+                  std::string("Tôi được user gọi, thuở đó (việt)."));
+    }
+}
+
+TEST(Typing, ForeignWordThenEnterSendsRawWord) {
+    EXPECT_EQ(typed("user<ENTER>"), std::string("user\n"));
+    EXPECT_EQ(Session(test::App::Terminal).type("fix<ENTER>").screen(), std::string("fix\n"));
+}
+
+TEST(Typing, NoResumeIntoPunctuation) {
+    // "việt." roi go chu: tu moi, khong nap lai "việt" qua dau cham.
+    EXPECT_EQ(typed("vieetj.as"), std::string("việt.á"));
+}

@@ -155,3 +155,9 @@ TEST(Telex, KeysForRebuildsEveryWord) {
     EXPECT_EQ(engine::toUtf8(telex->keysFor(U"Việt")), std::string("Vieetj"));
     EXPECT_EQ(engine::toUtf8(telex->keysFor(U"đường")), std::string("dduwowngf"));
 }
+
+TEST(Telex, KeysForCancelsCircumflexOnDoubleO) {
+    const auto telex = engine::makeTelex();
+    EXPECT_EQ(engine::toUtf8(telex->keysFor(U"xoong")), std::string("xooong"));
+    EXPECT_EQ(engine::toUtf8(telex->keysFor(U"thuở")), std::string("thuowr")); // restore() sua "ươ" -> "uơ"
+}

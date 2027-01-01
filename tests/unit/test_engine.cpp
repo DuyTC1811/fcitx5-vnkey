@@ -136,3 +136,89 @@ TEST(Engine, ResetClearsBuffer) {
     EXPECT_EQ(p.preedit(), std::string(""));
     EXPECT_EQ(press(p, "ma").text, std::string("ma"));
 }
+
+// ---- Ket thuc tu bang dau cau, va tu khong phai tieng Viet ----
+
+TEST(Engine, PunctuationCommitsWordWithKey) {
+    for (const char* key: {".", ",", "!", "?", ";", ":", ")", "2", "-"}) {
+        SCOPED_INFO(key);
+        InputProcessor p(makeTelex());
+        const auto r = press(p, std::string("mas") + key);
+        EXPECT_EQ(r.action, Action::COMMIT);
+        EXPECT_EQ(r.text, std::string("má") + key);
+        EXPECT_FALSE(r.forwardKey);
+        EXPECT_TRUE(p.empty());
+    }
+}
+
+TEST(Engine, PunctuationOnEmptyBufferPassesThrough) {
+    for (const char* key: {".", ",", "(", "1"}) {
+        SCOPED_INFO(key);
+        InputProcessor p(makeTelex());
+        EXPECT_EQ(press(p, key).action, Action::PASS_THROUGH);
+        EXPECT_TRUE(p.empty()); // dau cau khong bi giu lai lam dau tu moi
+    }
+}
+
+TEST(Engine, LetterAfterPunctuationStartsNewWord) {
+    InputProcessor p(makeTelex());
+    press(p, "(");
+    EXPECT_EQ(press(p, "mas").text, std::string("má"));
+}
+
+TEST(Engine, ForeignWordCommitsRawKeysAtWordEnd) {
+    // Dang go thay "ủe"; het tu (Space, dau cau, Enter, Tab) thi chot dung phim da go.
+    for (const char* key: {" ", ".", "<ENTER>", "<TAB>"}) {
+        SCOPED_INFO(key);
+        InputProcessor p(makeTelex());
+        EXPECT_EQ(press(p, "user").text, std::string("ủe"));
+        const std::string end = std::string(key) == " " || std::string(key) == "." ? key : "";
+        EXPECT_EQ(press(p, key).text, std::string("user") + end);
+    }
+}
+
+TEST(Engine, ForeignWordKeepsCase) {
+    InputProcessor p(makeTelex());
+    EXPECT_EQ(press(p, "User ").text, std::string("User "));
+    EXPECT_EQ(press(p, "USER ").text, std::string("USER "));
+}
+
+TEST(Engine, ForeignInitialKeepsRepeatedKeys) {
+    // "ss" binh thuong gop thanh "s" (mass -> mas), nhung "cl" khong phai phu am dau tieng Viet.
+    InputProcessor p(makeTelex());
+    EXPECT_EQ(press(p, "class ").text, std::string("class "));
+    EXPECT_EQ(press(p, "mass ").text, std::string("mas "));
+}
+
+TEST(Engine, BackspaceAndShortcutsNeverRestoreRawKeys) {
+    // Chi het tu moi tra phim tho; Backspace/Ctrl/mui ten giu chu dang hien de app sua tiep.
+    for (const char* key: {"<BS>", "<C-s>", "<LEFT>"}) {
+        SCOPED_INFO(key);
+        InputProcessor p(makeTelex());
+        EXPECT_EQ(press(p, std::string("user") + key).text, std::string("ủe"));
+    }
+}
+
+TEST(Engine, SpellCheckOffNeverRestoresRawKeys) {
+    InputProcessor p(makeTelex(), Config{.spellCheck = false});
+    EXPECT_EQ(press(p, "user ").text, std::string("ủe "));
+}
+
+TEST(Engine, LoneUoBecomesUHornOOnlyAtWordEnd) {
+    InputProcessor p(makeTelex());
+    EXPECT_EQ(press(p, "thuowr").text, std::string("thưở")); // dang go: chua biet co "ng" theo sau
+    EXPECT_EQ(press(p, " ").text, std::string("thuở "));
+}
+
+TEST(Engine, RestoreRebuildsUHornOAndKeepsTyping) {
+    InputProcessor p(makeTelex());
+    EXPECT_TRUE(p.restore(U"thuơ"));
+    EXPECT_EQ(press(p, "r").text, std::string("thuở"));
+}
+
+TEST(Engine, ToneStyleAppliesAtWordEnd) {
+    InputProcessor oldStyle(makeTelex(), Config{.newToneStyle = false});
+    EXPECT_EQ(press(oldStyle, "hoas ").text, std::string("hóa "));
+    InputProcessor newStyle(makeTelex(), Config{.newToneStyle = true});
+    EXPECT_EQ(press(newStyle, "hoas ").text, std::string("hoá "));
+}

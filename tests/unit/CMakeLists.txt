@@ -2,6 +2,7 @@ add_executable(test_engine
         main.cpp
         test_utf8.cpp
         test_telex.cpp
+        test_syllable.cpp
         test_engine.cpp
         test_direct_output.cpp
 )
