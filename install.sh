@@ -14,7 +14,8 @@
 #   1. Cai Fcitx5 + git + cong cu build theo distro (Debian/Ubuntu, Fedora, Arch)
 #   2. Lay ma nguon (dung thu muc chua script, hoac clone ve ~/.cache/fcitx5-telexkey),
 #      build TelexKey ban Release va cai vao /usr
-#   3. Dat bien moi truong cho Fcitx5 (neu chua co) va cho Fcitx5 tu chay khi dang nhap
+#   3. Dat bien moi truong cho Fcitx5 (neu chua co; Debian/Ubuntu: chon fcitx5 trong im-config)
+#      va cho Fcitx5 tu chay khi dang nhap
 #      Tren GNOME: cai va bat extension Input Method Panel (kimpanel) de hien "vi" tren thanh tren cung
 #   4. Them TelexKey vao danh sach bo go cua Fcitx5, roi khoi dong lai Fcitx5
 set -euo pipefail
@@ -34,6 +35,8 @@ PROFILE="${CONFIG_HOME}/fcitx5/profile"
 ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-telexkey.conf"
 GTK_ENV_FILE="${CONFIG_HOME}/environment.d/90-gtk-im-fcitx.conf"
 AUTOSTART_FILE="${CONFIG_HOME}/autostart/org.fcitx.Fcitx5.desktop"
+XINPUTRC="${HOME}/.xinputrc" # file cua im-config
+IM_CONFIG_PREVIOUS="${CONFIG_HOME}/fcitx5-telexkey/im-config-previous" # che do im-config truoc khi cai
 KIMPANEL_UUID="kimpanel@kde.org"
 KIMPANEL_URL="https://extensions.gnome.org/extension/261/kimpanel/"
 
@@ -224,6 +227,42 @@ setup_gtk_im_module() {
     NEED_RELOGIN=1
 }
 
+# Debian/Ubuntu co im-config: luc dang nhap no dat bien IM theo ~/.xinputrc. Ubuntu 26 bo qua
+# environment.d ben tren va de GNOME dat ibus (XMODIFIERS=@im=ibus, khong co GTK_IM_MODULE);
+# chon fcitx5 trong im-config thi phien dang nhap co GTK_IM_MODULE=fcitx.
+current_im_config() {
+    [[ -r "${XINPUTRC}" ]] || return 0 # chua co ~/.xinputrc: rong
+    sed -n 's/^run_im //p' "${XINPUTRC}" | head -1
+}
+
+setup_im_config() {
+    command -v im-config >/dev/null 2>&1 || return 0
+    local previous
+    previous="$(current_im_config)"
+    [[ "${previous}" == "fcitx5" ]] && return 0
+    info "Chon Fcitx5 trong im-config: ${XINPUTRC}"
+    if ! im-config -n fcitx5; then
+        warn "im-config khong ghi duoc ${XINPUTRC} (file tu sua tay?). Hay tu chay: im-config -n fcitx5"
+        return 0
+    fi
+    # Nho che do cu de --uninstall tra lai; REMOVE = truoc do chua co ~/.xinputrc
+    mkdir -p "$(dirname "${IM_CONFIG_PREVIOUS}")"
+    echo "${previous:-REMOVE}" >"${IM_CONFIG_PREVIOUS}"
+    NEED_RELOGIN=1
+}
+
+restore_im_config() {
+    [[ -f "${IM_CONFIG_PREVIOUS}" ]] || return 0
+    if command -v im-config >/dev/null 2>&1 && [[ "$(current_im_config)" == "fcitx5" ]]; then
+        local previous
+        previous="$(cat "${IM_CONFIG_PREVIOUS}")"
+        if im-config -n "${previous}"; then
+            [[ "${previous}" == "REMOVE" ]] && info "Da xoa ${XINPUTRC}" || info "Tra im-config ve che do cu: ${previous}"
+        fi
+    fi
+    rm -rf "$(dirname "${IM_CONFIG_PREVIOUS}")"
+}
+
 setup_autostart() {
     if [[ -f /etc/xdg/autostart/org.fcitx.Fcitx5.desktop || -f "${AUTOSTART_FILE}" ]]; then
         return
@@ -382,60 +421,12 @@ uninstall() {
             info "Da xoa ${f}"
         fi
     done
+    restore_im_config
     if pgrep -x fcitx5 >/dev/null 2>&1; then
         start_fcitx5
     fi
     rm -rf "${SOURCE_CACHE}"
     info "Da go TelexKey. (Muc telexkey trong danh sach bo go cua Fcitx5 se tu bi bo qua.)"
-}
-
-# ---------------------------------------------------------------------------
-# CHUYEN TU BAN CU "VnKey" (addon vnkey, thu muc fcitx5-vnkey) SANG TelexKey
-# ---------------------------------------------------------------------------
-# Chay mot lan sau khi da cai ban moi: go file cu, doi ten file cau hinh, sua profile Fcitx5
-# (muc "vnkey" -> "telexkey"). Bo nhom ham nay khi khong con ai dung ban VnKey.
-OLD_MANIFEST_DIR="${PREFIX}/share/fcitx5-vnkey"
-OLD_MARKER="# Tao boi fcitx5-vnkey install.sh"
-OLD_ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-vnkey.conf"
-OLD_SOURCE_CACHE="${XDG_CACHE_HOME:-${HOME}/.cache}/fcitx5-vnkey"
-
-old_vnkey_installed() {
-    [[ -f "${OLD_MANIFEST_DIR}/install_manifest.txt" ]]
-}
-
-# Doi dong danh dau cu thanh dong moi de --uninstall cua ban moi van nhan ra file.
-replace_old_marker() {
-    local f="$1"
-    if [[ -f "${f}" ]] && grep -qxF "${OLD_MARKER}" "${f}"; then
-        sed -i "s|^${OLD_MARKER}\$|${MARKER}|" "${f}"
-    fi
-}
-
-migrate_from_vnkey() {
-    local old_profile=0
-    if [[ -f "${PROFILE}" ]] && grep -qxE 'Name=vnkey|DefaultIM=vnkey' "${PROFILE}"; then
-        old_profile=1
-    fi
-    if ! old_vnkey_installed && ((old_profile == 0)) && [[ ! -f "${OLD_ENV_FILE}" ]]; then
-        return
-    fi
-    info "Chuyen tu VnKey sang TelexKey..."
-    if old_vnkey_installed; then
-        xargs -r -d '\n' sudo rm -f <"${OLD_MANIFEST_DIR}/install_manifest.txt"
-        sudo rm -rf "${OLD_MANIFEST_DIR}"
-    fi
-    if [[ -f "${OLD_ENV_FILE}" && ! -f "${ENV_FILE}" ]] && grep -qxF "${OLD_MARKER}" "${OLD_ENV_FILE}"; then
-        mv "${OLD_ENV_FILE}" "${ENV_FILE}"
-    fi
-    local f
-    for f in "${ENV_FILE}" "${GTK_ENV_FILE}" "${AUTOSTART_FILE}"; do
-        replace_old_marker "${f}"
-    done
-    if ((old_profile)); then
-        stop_fcitx5 # Fcitx5 ghi de profile khi thoat
-        sed -i -e 's/^Name=vnkey$/Name=telexkey/' -e 's/^DefaultIM=vnkey$/DefaultIM=telexkey/' "${PROFILE}"
-    fi
-    rm -rf "${OLD_SOURCE_CACHE}"
 }
 
 usage() {
@@ -453,9 +444,9 @@ install_telexkey() {
     check_compiler
     resolve_source
     build_and_install
-    migrate_from_vnkey
     setup_environment
     setup_gtk_im_module
+    setup_im_config
     setup_autostart
     setup_kimpanel
 
@@ -474,7 +465,7 @@ install_telexkey() {
 
 # Da cai roi: khong cai lai goi he thong, khong dong vao cau hinh; chi build ban moi va cai de len.
 update_telexkey() {
-    if [[ ! -f "${MANIFEST_DIR}/install_manifest.txt" ]] && ! old_vnkey_installed; then
+    if [[ ! -f "${MANIFEST_DIR}/install_manifest.txt" ]]; then
         warn "TelexKey chua duoc cai bang script nay: chuyen sang cai dat day du"
         install_telexkey
         return
@@ -482,13 +473,17 @@ update_telexkey() {
     check_compiler
     resolve_source update
     local old_version new_version
-    old_version="$(cat "${MANIFEST_DIR}/version" 2>/dev/null || cat "${OLD_MANIFEST_DIR}/version" 2>/dev/null || echo "?")"
+    old_version="$(cat "${MANIFEST_DIR}/version" 2>/dev/null || echo "?")"
     new_version="$(git -C "${ROOT}" rev-parse --short HEAD 2>/dev/null || echo "?")"
     build_and_install
-    migrate_from_vnkey
+    NEED_RELOGIN=0
+    setup_im_config # may cai truoc khi script biet im-config (Ubuntu 26) cung duoc sua
     start_fcitx5
     echo
     info "Da cap nhat TelexKey: ${old_version} -> ${new_version}"
+    if ((NEED_RELOGIN)); then
+        warn "HÃY ĐĂNG XUẤT RỒI ĐĂNG NHẬP LẠI ĐỂ APP NHẬN BIẾN MÔI TRƯỜNG MỚI"
+    fi
 }
 
 main() {
