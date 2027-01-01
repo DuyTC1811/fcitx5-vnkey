@@ -71,7 +71,7 @@ install_deps() {
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends \
                 fcitx5 fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-qt5 \
-                git ca-certificates cmake g++ pkg-config libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev
+                git ca-certificates cmake make g++ pkg-config libfcitx5core-dev libfcitx5utils-dev fcitx5-modules-dev
             # Khong co tren ban cu: cai rieng, thieu thi bo qua
             local pkg
             for pkg in fcitx5-frontend-gtk4 fcitx5-frontend-qt6; do
@@ -80,10 +80,10 @@ install_deps() {
             done
             ;;
         fedora)
-            sudo dnf install -y fcitx5 fcitx5-gtk fcitx5-qt fcitx5-configtool fcitx5-devel git cmake gcc-c++
+            sudo dnf install -y fcitx5 fcitx5-gtk fcitx5-qt fcitx5-configtool fcitx5-devel git cmake make gcc-c++
             ;;
         arch)
-            sudo pacman -S --needed --noconfirm fcitx5 fcitx5-gtk fcitx5-qt fcitx5-configtool git cmake gcc
+            sudo pacman -S --needed --noconfirm fcitx5 fcitx5-gtk fcitx5-qt fcitx5-configtool git cmake make gcc
             ;;
         *)
             die "Distro chua duoc ho tro. Hay tu cai: fcitx5, goi -dev/-devel cua fcitx5, cmake, g++ >= 13; roi chay lai voi SKIP_DEPS=1"
@@ -92,6 +92,12 @@ install_deps() {
 }
 
 check_compiler() {
+    # `make`: CMake sinh Makefile. Ubuntu cai "cmake" voi --no-install-recommends thi KHONG keo theo make.
+    local tool
+    for tool in cmake make; do
+        command -v "${tool}" >/dev/null 2>&1 ||
+            die "Khong tim thay ${tool}. Ubuntu/Debian: sudo apt install ${tool}  (roi chay lai lenh cai)"
+    done
     local cxx="${CXX:-g++}"
     command -v "${cxx}" >/dev/null 2>&1 || die "Khong tim thay ${cxx}"
     local major
