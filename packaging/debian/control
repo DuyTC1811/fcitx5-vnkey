@@ -30,7 +30,7 @@ Description: Vietnamese input method (Telex) for Fcitx5
  telexkey is a Vietnamese input method engine for the Fcitx5
  input method framework. It supports the Telex typing method with
  full NFC precomposed Unicode output, and types without preedit
-(no underlined text).
+ (no underlined text).
  .
  The engine core is a standalone C++23 library with no Fcitx5
  dependency, making it fully unit-testable, with a thin Fcitx5
