@@ -26,7 +26,8 @@ namespace telexkey {
         const std::string_view frontend = ic->frontendName();
         const auto caps = ic->capabilityFlags();
         if (frontend == "ibus") {
-            return ic->program().empty() ? ClientRoute::GNOME_SHELL : ClientRoute::IBUS;
+            const bool viaGnomeShell = ic->program().empty() || ic->program() == "gnome-shell";
+            return viaGnomeShell ? ClientRoute::GNOME_SHELL : ClientRoute::IBUS;
         }
         if (frontend == "xim") {
             return ClientRoute::XIM;
