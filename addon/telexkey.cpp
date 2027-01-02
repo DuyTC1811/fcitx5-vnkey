@@ -16,20 +16,33 @@ using namespace fcitx;
 using telexkey::describeSurrounding;
 
 namespace {
-    // Phim Backspace gia PHAI co keycode that: tren GNOME Wayland (frontend IBus) va
-    // virtual-keyboard, app nhan phim theo keycode chu khong theo keysym. Keycode 0
-    // -> app nhan phim rong, khong xoa gi, con chu moi van duoc commit -> chu bi du.
-    // 22 = X keycode cua BackSpace (evdev KEY_BACKSPACE 14 + 8), khong doi theo layout.
+    // Phím Backspace giả phải có keycode thật: trên GNOME Wayland (frontend IBus) và
+    // virtual-keyboard, app nhận phím theo keycode chứ không theo keysym. Keycode 0 thì app
+    // nhận phím rỗng, không xoá gì, còn chữ mới vẫn được commit nên bị thừa chữ.
+    // Ví dụ: "booj" ra "bôộ" thay vì "bộ".
+    // 22 = X keycode của BackSpace (evdev KEY_BACKSPACE 14 + 8), không đổi theo layout.
     constexpr int kBackSpaceKeycode = 22;
 
-    // App co gui surrounding text (o nhap GTK/Qt, trinh duyet...) thi hieu duoc lenh
-    // xoa chu truc tiep. Terminal va app cu thi khong -> phai dung Backspace gia.
+    /// App có hiểu lệnh xoá chữ trực tiếp (deleteSurroundingText) không.
+    ///
+    /// App gửi surrounding text (ô nhập GTK/Qt, trình duyệt...) thì hiểu; terminal và app cũ thì
+    /// không, phải dùng Backspace giả.
+    /// Ví dụ: ô nhập của gedit -> true; gnome-terminal -> false.
+    ///
+    /// @param ic  Input context của app.
+    /// @return true nếu xoá trực tiếp được.
     bool canDeleteSurrounding(const InputContext* ic) {
         return ic->capabilityFlags().test(CapabilityFlag::SurroundingText) && ic->surroundingText().isValid();
     }
 
-    // Truoc khi go mot chu cai: nap lai tu ngay truoc con tro (sau Backspace, click chuot...)
-    // de van them dau duoc ("viê|" + "tj" -> "việt"). Chi chu cai a-z, khong dau cau/so.
+    /// Trước khi gõ một chữ cái, nạp lại từ ngay trước con trỏ (sau Backspace, click chuột...)
+    /// để vẫn thêm dấu được. Chỉ chạy với chữ cái a-z, không chạy với dấu câu hay số.
+    ///
+    /// Ví dụ: app có "viê|", gõ "tj" -> nạp lại "viê" rồi thành "việt".
+    ///
+    /// @param ic     Input context của app.
+    /// @param state  Trạng thái gõ của input context.
+    /// @param key    Phím sắp gõ.
     void resumeWordBeforeCursor(InputContext* ic, TelexKeyState& state, const engine::KeyInput& key) {
         const bool latinLetter = (key.ch >= U'a' && key.ch <= U'z') || (key.ch >= U'A' && key.ch <= U'Z');
         if (!latinLetter || key.ctrlOrAlt || !state.processor_.empty() || !canDeleteSurrounding(ic)) {
@@ -38,39 +51,50 @@ namespace {
         const SurroundingText& st = ic->surroundingText();
         if (st.cursor() != st.anchor()) {
             TELEXKEY_DEBUG() << "   ↳ NẠP-LẠI  BỎ-QUA = ĐANG-CHỌN-CHỮ";
-            return; // dang chon chu: go se thay the vung chon
+            return; // Đang chọn chữ: gõ sẽ thay thế vùng chọn.
         }
         const std::u32string text = engine::fromUtf8(st.text());
         if (st.cursor() > text.size()) {
             TELEXKEY_WARN() << "   ↳ NẠP-LẠI  LỖI = CON-TRỎ-NGOÀI-ĐOẠN-CHỮ  CON-TRỎ = " << st.cursor()
-                         << "  ĐỘ-DÀI = " << text.size();
+                            << "  ĐỘ-DÀI = " << text.size();
             return;
         }
         const bool resumed =
                 engine::resumeWord(state.processor_, state.output_, std::u32string_view(text).substr(0, st.cursor()));
         TELEXKEY_DEBUG() << "   ↳ NẠP-LẠI  KẾT-QUẢ = " << telexkey::yesNo(resumed) << "  ĐANG-HIỆN = \""
-                      << engine::toUtf8(state.output_.shown()) << "\"  " << describeSurrounding(ic);
+                         << engine::toUtf8(state.output_.shown()) << "\"  " << describeSurrounding(ic);
     }
 
-    // Frontend xim, va module GTK3 cua Fcitx5 (frontend dbus + KeyEventOrderFix), da tu chan su
-    // kien trong luc xu ly phim. Chan them lan nua tren cung IC thi Fcitx5 nem invalid_argument
-    // ("setBlockEventToClient has invalid argument") va abort ca tien trinh: moi app mat ban phim.
+    /// Frontend đã tự chặn sự kiện trong lúc xử lý phím chưa.
+    ///
+    /// Frontend xim và module GTK3 của Fcitx5 (frontend dbus + KeyEventOrderFix) đã tự chặn.
+    /// Chặn thêm lần nữa trên cùng IC thì Fcitx5 ném invalid_argument
+    /// ("setBlockEventToClient has invalid argument") và abort cả tiến trình: mọi app mất bàn phím.
+    /// Ví dụ: app GTK3 -> true; app Qt -> false.
+    ///
+    /// @param ic  Input context của app.
+    /// @return true nếu không được chặn thêm.
     bool frontendBlocksEvents(const InputContext* ic) {
         const telexkey::ClientRoute route = telexkey::detectClientRoute(ic);
         return route == telexkey::ClientRoute::XIM || route == telexkey::ClientRoute::GTK3_MODULE;
     }
 
+    /// Cách sửa chữ trong app.
     enum class EditMethod {
-        INSERT_ONLY,      // KHÔNG CẦN XOÁ, CHỈ COMMIT CHỮ MỚI
-        SURROUNDING_TEXT, // APP TỰ XOÁ THEO LỆNH deleteSurroundingText, RỒI COMMIT
-        DEL_IN_COMMIT,    // terminal: KÝ TỰ DEL (0x7F) NẰM NGAY ĐẦU CHUỖI COMMIT
-        FAKE_BACKSPACE,   // Backspace GIẢ, RỒI COMMIT
-        FAKE_KEYS,        // Backspace GIẢ VÀ CHỮ MỚI ĐỀU LÀ PHÍM GIẢ, KHÔNG COMMIT
+        INSERT_ONLY,      // Không cần xoá, chỉ commit chữ mới.
+        SURROUNDING_TEXT, // App tự xoá theo lệnh deleteSurroundingText, rồi commit.
+        DEL_IN_COMMIT,    // Terminal: ký tự DEL (0x7F) nằm ngay đầu chuỗi commit.
+        FAKE_BACKSPACE,   // Backspace giả, rồi commit.
+        FAKE_KEYS,        // Backspace giả và chữ mới đều là phím giả, không commit.
     };
 
-    // Chon cach sua chu theo DUONG app noi voi Fcitx5 (telexkey::detectClientRoute), khong theo
-    // ten tung app. Chi nhom GTK4 khong co surrounding text moi can biet ten (terminal hay khong).
-    // Chu truoc con tro ma app bao co dung la chu bo go nghi dang hien khong.
+    /// Chữ trước con trỏ mà app báo có đúng là chữ bộ gõ nghĩ đang hiện không.
+    ///
+    /// Ví dụ: bộ gõ nghĩ đang hiện "bô", app báo "xin bô|" -> true; app báo "bô\n|" -> false.
+    ///
+    /// @param ic    Input context của app.
+    /// @param word  Chữ bộ gõ nghĩ đang hiện.
+    /// @return true nếu chữ trước con trỏ kết thúc bằng `word`.
     bool surroundingEndsWith(const InputContext* ic, const std::u32string_view word) {
         if (!canDeleteSurrounding(ic)) {
             return false;
@@ -83,8 +107,18 @@ namespace {
         return std::u32string_view(text).substr(0, st.cursor()).ends_with(word);
     }
 
-    // `shownBefore`: chu bo go da dua vao app TRUOC lan sua nay (DirectOutput::shown()).
-    EditMethod chooseEditMethod(const InputContext* ic, const engine::Edit& edit, const std::u32string_view shownBefore) {
+    /// Chọn cách sửa chữ theo đường app nối với Fcitx5 (telexkey::detectClientRoute), không theo
+    /// tên từng app.
+    ///
+    /// Ví dụ: app GTK3 -> FAKE_KEYS; terminal GTK4 (không có surrounding text) -> DEL_IN_COMMIT;
+    /// ô nhập có surrounding text khớp -> SURROUNDING_TEXT.
+    ///
+    /// @param ic           Input context của app.
+    /// @param edit         Việc sửa chữ cần làm.
+    /// @param shownBefore  Chữ bộ gõ đã đưa vào app trước lần sửa này (DirectOutput::shown()).
+    /// @return Cách sửa chữ.
+    EditMethod chooseEditMethod(const InputContext* ic, const engine::Edit& edit,
+                                const std::u32string_view shownBefore) {
         if (ic->capabilityFlags().test(CapabilityFlag::SurroundingText)) {
             if (edit.backspaces == 0) {
                 return EditMethod::INSERT_ONLY;
@@ -92,32 +126,32 @@ namespace {
             if (surroundingEndsWith(ic, shownBefore)) {
                 return EditMethod::SURROUNDING_TEXT;
             }
-            // Surrounding text khong khop chu bo go da viet: xoa truc tiep se xoa nham. Vi du
-            // Telegram Web (contenteditable trong Firefox) sau mot lan sua bao "bô\n" truoc con
-            // tro thay vi "bô": xoa 1 ky tu xoa mat "\n" chu khong xoa "ô" -> "booj" ra "bôộ".
-            // Phim gia di qua bo soan thao cua app nen xoa dung ky tu nguoi dung thay.
+            // Surrounding text không khớp chữ bộ gõ đã viết: xoá trực tiếp sẽ xoá nhầm. Ví dụ:
+            // Telegram Web (contenteditable trong Firefox) sau một lần sửa báo "bô\n" trước con
+            // trỏ thay vì "bô": xoá 1 ký tự xoá mất "\n" chứ không xoá "ô", nên "booj" ra "bôộ".
+            // Phím giả đi qua bộ soạn thảo của app nên xoá đúng ký tự người dùng thấy.
             TELEXKEY_DEBUG() << "   ↳ SỬA      SURROUNDING-LỆCH = CÓ  BỘ-GÕ-NGHĨ = \"" << engine::toUtf8(shownBefore)
                              << "\"  " << describeSurrounding(ic);
         }
         switch (telexkey::detectClientRoute(ic)) {
             case telexkey::ClientRoute::GTK3_MODULE:
-                // Phim gia xep hang GDK nhung commit di ngay -> gui CA chu moi bang phim gia,
-                // ke ca khi chi chen: commit chen ngang se vuot len truoc phim gia dang cho.
+                // Phím giả xếp hàng GDK nhưng commit đi ngay, nên gửi cả chữ mới bằng phím giả,
+                // kể cả khi chỉ chèn: commit chen ngang sẽ vượt lên trước phím giả đang chờ.
                 return EditMethod::FAKE_KEYS;
             case telexkey::ClientRoute::GTK4_MODULE:
                 if (edit.backspaces == 0) {
                     return EditMethod::INSERT_ONLY;
                 }
                 if (ic->capabilityFlags().test(CapabilityFlag::SurroundingText)) {
-                    // O nhap chu GTK4 bao surrounding LỆCH: module GTK4 BỎ QUA PHÍM GIẢ, DEL THÌ
-                    // HIỆN THÀNH KÝ TỰ RAC -> VẪN XOÁ TRỰC TIẾP LÀ IT SAI NHẤT.
+                    // Ô nhập chữ GTK4 báo surrounding lệch: module GTK4 bỏ qua phím giả, DEL thì
+                    // hiện thành ký tự rác, nên vẫn xoá trực tiếp là ít sai nhất.
                     return canDeleteSurrounding(ic) ? EditMethod::SURROUNDING_TEXT : EditMethod::FAKE_BACKSPACE;
                 }
-                // Den day la app GTK4 KHONG co surrounding text. O nhap chu GTK4 (GtkText, GtkTextView)
-                // luon tra loi retrieve-surrounding nen co SurroundingText; chi widget terminal (VTE,
-                // Ghostty...) thi khong -> coi la terminal, du ten app la gi (org.gnome.Console,
-                // Ptyxis, Velocitty cua Linux Mint...). Module GTK4 bo qua phim gia nen chi con cach
-                // ĐƯA KÝ TỰ DEL VÀO CHUỖI COMMIT: SHELL HIỂU DEL LÀ XOÁ MỘT KÝ TỰ.
+                // Đến đây là app GTK4 không có surrounding text. Ô nhập chữ GTK4 (GtkText, GtkTextView)
+                // luôn trả lời retrieve-surrounding nên có SurroundingText; chỉ widget terminal (VTE,
+                // Ghostty...) thì không, nên coi là terminal dù tên app là gì (org.gnome.Console,
+                // Ptyxis, Velocitty của Linux Mint...). Module GTK4 bỏ qua phím giả nên chỉ còn cách
+                // đưa ký tự DEL vào chuỗi commit: shell hiểu DEL là xoá một ký tự.
                 return EditMethod::DEL_IN_COMMIT;
             default:
                 return edit.backspaces == 0 ? EditMethod::INSERT_ONLY : EditMethod::FAKE_BACKSPACE;
@@ -152,25 +186,38 @@ namespace {
         }
     }
 
-    // Moi ky tu thanh mot phim gia theo keysym Unicode, vi du "ộ" -> 0x1001ed9, "n" -> 'n'.
+    /// Gửi chữ bằng phím giả: mỗi ký tự thành một phím theo keysym Unicode.
+    ///
+    /// Ví dụ: "ộn" -> phím 0x1001ed9 ("ộ") rồi phím 'n'.
+    ///
+    /// @param ic    Input context của app.
+    /// @param text  Chữ cần gửi, mã hoá UTF-8.
     void sendTextAsFakeKeys(InputContext* ic, const std::string& text) {
-        for (const char32_t ch : engine::fromUtf8(text)) {
+        for (const char32_t ch: engine::fromUtf8(text)) {
             sendFakeKey(ic, Key(Key::keySymFromUnicode(ch)));
         }
     }
 
-    // GO THANG: khong preedit, chu nam that trong app (khong gach chan). Xoa phan cu roi chen
-    // phan moi theo cach chooseEditMethod chon. InputContextEventBlocker gom cac su kien lai
-    // va gui cho app theo dung thu tu (tru khi frontend da tu chan).
+    /// Sửa chữ trong app theo kiểu gõ thẳng: không preedit, chữ nằm thật trong app (không gạch chân).
+    ///
+    /// Xoá phần cũ rồi chèn phần mới theo cách chooseEditMethod() chọn. InputContextEventBlocker
+    /// gom các sự kiện lại và gửi cho app theo đúng thứ tự (trừ khi frontend đã tự chặn).
+    /// Ví dụ: app có "viet", edit {backspaces = 2, insert = "ệt"} -> app còn "vi" rồi thành "việt".
+    ///
+    /// @param ic           Input context của app.
+    /// @param edit         Việc sửa chữ cần làm.
+    /// @param shownBefore  Chữ bộ gõ đã đưa vào app trước lần sửa này.
     void applyEdit(InputContext* ic, const engine::Edit& edit, const std::u32string_view shownBefore) {
         if (edit.empty()) {
             return;
         }
         const EditMethod method = chooseEditMethod(ic, edit, shownBefore);
         TELEXKEY_DEBUG() << "   ↳ SỬA      XOÁ = " << edit.backspaces << "  CHÈN = \"" << edit.insert
-                      << "\"  CÁCH = " << editMethodName(method) << "  " << describeSurrounding(ic);
+                         << "\"  CÁCH = " << editMethodName(method) << "  " << describeSurrounding(ic);
+        // Blocker phải sống tới cuối hàm để gom cả phần xoá lẫn phần chèn.
+        // Ví dụ: Backspace giả và commit "ệt" tới app theo đúng thứ tự, không bị phím khác chen vào.
+        std::optional<InputContextEventBlocker> blocker;
         if (!frontendBlocksEvents(ic)) {
-            std::optional<InputContextEventBlocker> blocker;
             blocker.emplace(ic);
         }
 
@@ -182,8 +229,8 @@ namespace {
                 ic->deleteSurroundingText(-edit.backspaces, static_cast<unsigned int>(edit.backspaces));
                 break;
             case EditMethod::DEL_IN_COMMIT:
-                // Mot chuoi duy nhat, vi du "\x7f\x7f\x7fộng": terminal ghi thang vao PTY
-                // theo dung thu tu, shell xoa 3 ky tu roi chen "ộng".
+                // Một chuỗi duy nhất, ví dụ "\x7f\x7f\x7fộng": terminal ghi thẳng vào PTY
+                // theo đúng thứ tự, shell xoá 3 ký tự rồi chèn "ộng".
                 text.insert(0, static_cast<size_t>(edit.backspaces), '\x7f');
                 break;
             case EditMethod::FAKE_BACKSPACE:
@@ -211,19 +258,24 @@ void TelexKeyEngine::activate(const InputMethodEntry&, InputContextEvent& event)
     event.inputContext()->propertyFor(&factory_)->reset();
 }
 
-// Doi focus / click chuot / doi bo go: chu da nam trong app nen khong mat gi,
-// chi can quen tu dang go de khong xoa nham cho khac.
+// Chữ đang gõ đã nằm sẵn trong app, nên ở đây chỉ dọn trạng thái của bộ gõ, không sửa chữ.
+// Nhờ vậy phím sau không xoá nhầm chỗ khác.
+// Ví dụ: gõ "viê" rồi click sang ô khác -> ô cũ giữ "viê", ô mới bắt đầu từ mới.
 void TelexKeyEngine::reset(const InputMethodEntry&, InputContextEvent& event) {
     auto* state = event.inputContext()->propertyFor(&factory_);
     TELEXKEY_DEBUG() << "[ĐẶT-LẠI] SỰ-KIỆN = " << telexkey::eventName(event.type()) << "  ĐANG-HIỆN = \""
-                  << engine::toUtf8(state->output_.shown()) << "\"";
-    // Firefox (module GTK cua Fcitx5) goi reset sau MOI phim no tu xu ly. Xoa sach thi phim
-    // sau khong nap lai duoc tu: "coongj" ra nguyen "coongj". Chi mat focus moi xoa sach.
+                     << engine::toUtf8(state->output_.shown()) << "\"";
+
+    // App tự yêu cầu reset: chỉ quên từ, để phím sau còn nạp lại được.
+    // Firefox (module GTK của Fcitx5) gọi reset sau mọi phím nó tự xử lý;
+    // nếu xoá sạch ở đây thì "coongj" ra nguyên "coongj" thay vì "cộng".
     if (event.type() == EventType::InputContextReset) {
         state->forgetWord();
-    } else {
-        state->reset();
+        return;
     }
+
+    // Mất focus hoặc đổi bộ gõ: từ cũ không còn liên quan, xoá sạch.
+    state->reset();
 }
 
 void TelexKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
@@ -231,8 +283,8 @@ void TelexKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
         return;
     }
 
-    // Nhan rieng Shift/Ctrl/Alt/Super/CapsLock: khong lam gi, giu nguyen tu dang go
-    // (go "D", nha Shift, nhan lai Shift roi go "Doongf" van ra "Đồng").
+    // Nhấn riêng Shift/Ctrl/Alt/Super/CapsLock: không làm gì, giữ nguyên từ đang gõ.
+    // Ví dụ: gõ "D", nhả Shift, nhấn lại Shift rồi gõ tiếp "oongf" vẫn ra "Đồng".
     if (keyEvent.key().isModifier()) {
         return;
     }
@@ -240,23 +292,23 @@ void TelexKeyEngine::keyEvent(const InputMethodEntry&, KeyEvent& keyEvent) {
     auto* ic = keyEvent.inputContext();
     auto* state = ic->propertyFor(&factory_);
 
-    // Log theo nhom: dong [PHÍM] roi cac dong "↳" la nhung gi xay ra voi phim do.
+    // Log theo nhóm: dòng [PHÍM] rồi các dòng "↳" là những gì xảy ra với phím đó.
     TELEXKEY_DEBUG() << "[PHÍM] " << keyEvent.key().toString();
 
-    // Ranh gioi addon -> core: dich phim Fcitx5 sang kieu thuan cua core.
+    // Ranh giới addon -> core: đổi phím Fcitx5 sang kiểu thuần của core.
     const engine::KeyInput key = toKeyInput(keyEvent.key());
     resumeWordBeforeCursor(ic, *state, key);
     const engine::Result result = state->processor_.process(key);
     const std::u32string shownBefore = state->output_.shown();
     const engine::Edit edit = state->output_.apply(result, key);
     TELEXKEY_DEBUG() << "   ↳ XỬ-LÝ    " << telexkey::actionName(result.action) << "  CHỮ = \"" << result.text
-                  << "\"  NUỐT-PHÍM = " << telexkey::yesNo(edit.consumeKey);
+                     << "\"  NUỐT-PHÍM = " << telexkey::yesNo(edit.consumeKey);
 
     applyEdit(ic, edit, shownBefore);
     if (edit.consumeKey) {
         keyEvent.filterAndAccept();
     }
-    // Khong filterAndAccept -> app nhan phim goc (chu thuong, Space, Enter/Tab/Ctrl+..., phim khong xu ly)
+    // Không filterAndAccept thì app nhận phím gốc (chữ thường, Space, Enter/Tab/Ctrl+..., phím không xử lý).
 }
 
 FCITX_ADDON_FACTORY(TelexKeyEngineFactory);

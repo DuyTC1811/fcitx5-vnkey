@@ -1,7 +1,13 @@
 #pragma once
 
 namespace engine {
-    // CASE MAPPING BẢNG CHỮ CÁI TIẾNG VIỆT
+    /// Đổi một ký tự sang chữ thường, gồm cả chữ tiếng Việt có dấu.
+    ///
+    /// Ký tự không phải chữ cái thì giữ nguyên.
+    /// Ví dụ: 'A' -> 'a', 'Ệ' -> 'ệ', 'Đ' -> 'đ', '1' -> '1'.
+    ///
+    /// @param c  Ký tự cần đổi.
+    /// @return Chữ thường tương ứng.
     [[nodiscard]] constexpr char32_t toLowerVi(const char32_t c) {
         if (c >= U'A' && c <= U'Z') {
             return c + 0x20;
@@ -31,6 +37,13 @@ namespace engine {
         return c;
     }
 
+    /// Đổi một ký tự sang chữ hoa, gồm cả chữ tiếng Việt có dấu.
+    ///
+    /// Ký tự không phải chữ cái thì giữ nguyên.
+    /// Ví dụ: 'a' -> 'A', 'ệ' -> 'Ệ', 'đ' -> 'Đ', '1' -> '1'.
+    ///
+    /// @param c  Ký tự cần đổi.
+    /// @return Chữ hoa tương ứng.
     [[nodiscard]] constexpr char32_t toUpperVi(const char32_t c) {
         if (c >= U'a' && c <= U'z') {
             return c - 0x20;

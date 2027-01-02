@@ -16,7 +16,12 @@ namespace telexkey {
     FCITX_DEFINE_LOG_CATEGORY(telexkey_log, "telexkey");
 
     namespace {
-        // Xuong dong / tab trong chu cua app viet thanh "\n" / "\t" de moi dong log van tron mot dong.
+        /// Viết xuống dòng và tab trong chữ của app thành "\n", "\t" để mỗi dòng log vẫn trọn một dòng.
+        ///
+        /// Ví dụ: chữ "a", xuống dòng, "b" -> "a\nb" (ký tự "\" rồi "n", không xuống dòng thật).
+        ///
+        /// @param text  Chữ cần viết lại.
+        /// @return Chữ không còn xuống dòng hay tab.
         std::string escapeControlChars(const std::string& text) {
             std::string out;
             out.reserve(text.size());
@@ -37,7 +42,7 @@ namespace telexkey {
     } // namespace
 
     std::string describeSurrounding(const fcitx::InputContext* ic) {
-        constexpr size_t kContext = 20; // so ky tu truoc con tro dua vao log
+        constexpr size_t kContext = 20; // Số ký tự trước con trỏ đưa vào log.
 
         if (!ic->capabilityFlags().test(fcitx::CapabilityFlag::SurroundingText)) {
             return "SURROUNDING = KHÔNG-HỖ-TRỢ";
@@ -60,7 +65,7 @@ namespace telexkey {
             const char* name;
         };
 
-        // Ten cac co dung nhu trong fcitx-utils/capabilityflags.h, de doi chieu voi tai lieu Fcitx5.
+        // Tên các cờ đúng như trong fcitx-utils/capabilityflags.h, để đối chiếu với tài liệu Fcitx5.
         constexpr NamedFlag kCapabilityNames[] = {
             {.flag = fcitx::CapabilityFlag::ClientSideUI, .name = "ClientSideUI"},
             {.flag = fcitx::CapabilityFlag::Preedit, .name = "Preedit"},
@@ -99,7 +104,12 @@ namespace telexkey {
             {.flag = fcitx::CapabilityFlag::CommitStringWithCursor, .name = "CommitStringWithCursor"},
         };
 
-        // Vi du: "0x6001000032 [Preedit|FormattedPreedit|ClientUnfocusCommit|...]"
+        /// Mô tả bộ capability flag cho log: giá trị hex và tên các cờ đang bật.
+        ///
+        /// Ví dụ: "0x6001000032 [Preedit|FormattedPreedit|ClientUnfocusCommit|...]".
+        ///
+        /// @param caps  Bộ cờ của input context.
+        /// @return Chuỗi mô tả.
         std::string describeCapabilities(const fcitx::CapabilityFlags caps) {
             std::ostringstream out;
             out << "0x" << std::hex << caps << " [";
@@ -114,7 +124,12 @@ namespace telexkey {
             return out.str();
         }
 
-        // Vi du: "(120,340 1x22)" = (trai,tren rong x cao)
+        /// Mô tả một hình chữ nhật cho log: (trái,trên rộngxcao).
+        ///
+        /// Ví dụ: ô con trỏ ở (120, 340), rộng 1, cao 22 -> "(120,340 1x22)".
+        ///
+        /// @param rect  Hình chữ nhật cần mô tả.
+        /// @return Chuỗi mô tả.
         std::string describeRect(const fcitx::Rect& rect) {
             return "(" + std::to_string(rect.left()) + "," + std::to_string(rect.top()) + " " +
                    std::to_string(rect.width()) + "x" + std::to_string(rect.height()) + ")";

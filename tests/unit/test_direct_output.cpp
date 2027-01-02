@@ -1,4 +1,4 @@
-// GO THANG BANG BACKSPACE GIA: diffText, DirectOutput, va ca chuoi phim -> app.
+// Gõ thẳng bằng Backspace giả: diffText, DirectOutput, và cả chuỗi phím -> app.
 #include "helpers.h"
 
 using engine::Action;
@@ -11,7 +11,7 @@ using engine::Result;
 using test::Session;
 using test::typed;
 
-// ---- diffText: chi xoa va chen phan khac nhau ----
+// ---- diffText: chỉ xoá và chèn phần khác nhau ----
 
 TEST(DiffText, IdenticalTextNeedsNothing) {
     EXPECT_EQ(diffText(U"việt", U"việt"), (Edit{}));
@@ -34,11 +34,11 @@ TEST(DiffText, ShrinkOnlyDeletes) {
 }
 
 TEST(DiffText, CountsCodePointsNotBytes) {
-    // "ệ" la 3 byte UTF-8 nhung chi la MOT phim Backspace
+    // "ệ" là 3 byte UTF-8 nhưng chỉ là một phím Backspace.
     EXPECT_EQ(diffText(U"việt", U"vi").backspaces, 2);
 }
 
-// ---- DirectOutput: Result + phim goc -> Edit ----
+// ---- DirectOutput: Result + phím gốc -> Edit ----
 
 namespace {
     engine::KeyInput key(const std::string_view script) {
@@ -57,11 +57,11 @@ TEST(DirectOutput, TransformRewritesChangedTail) {
 }
 
 TEST(DirectOutput, PlainLetterGoesToApp) {
-    // App tu chen 'v' giong het bo go -> tra phim lai, khong commit gia
+    // App tự chèn 'v' giống hệt bộ gõ -> trả phím lại, không commit giả.
     DirectOutput out;
     EXPECT_EQ(out.apply(update("v"), key("v")), (Edit{}));
     EXPECT_EQ(out.apply(update("vi"), key("i")), (Edit{}));
-    EXPECT_TRUE(out.shown() == U"vi"); // van nho tu dang go
+    EXPECT_TRUE(out.shown() == U"vi"); // Vẫn nhớ từ đang gõ.
 }
 
 TEST(DirectOutput, ToneKeyIsNeverPassedThrough) {
@@ -115,12 +115,12 @@ TEST(DirectOutput, ResetNeverDeletesOldWord) {
     EXPECT_EQ(out.apply(update("á"), key("s")), (Edit{.insert = "á", .consumeKey = true}));
 }
 
-// ---- Ca duong ong: chuoi phim -> InputProcessor -> DirectOutput -> app ----
+// ---- Cả đường ống: chuỗi phím -> InputProcessor -> DirectOutput -> app ----
 
 TEST(Typing, OnlyTransformKeysRewriteText) {
     Session s;
     s.type("vieet");
-    EXPECT_EQ(s.lastEdit(), (Edit{})); // 't' di thang vao app
+    EXPECT_EQ(s.lastEdit(), (Edit{})); // 't' đi thẳng vào app.
     s.type("j");
     EXPECT_EQ(s.lastEdit(), (Edit{.backspaces = 2, .insert = "ệt", .consumeKey = true}));
     EXPECT_EQ(s.screen(), std::string("việt"));
@@ -136,7 +136,7 @@ TEST(Typing, BackspaceDeletesOneCharInApp) {
 }
 
 TEST(Typing, HoldingBackspaceAlwaysReachesApp) {
-    // Giu nut: app chi tu lap phim khi chinh no nhan lan nhan dau -> bo go khong duoc nuot phim nao.
+    // Giữ nút: app chỉ tự lặp phím khi chính nó nhận lần nhấn đầu -> bộ gõ không được nuốt phím nào.
     Session s;
     s.type("Vieetj");
     for (int i = 0; i < 6; ++i) {
@@ -149,13 +149,13 @@ TEST(Typing, HoldingBackspaceAlwaysReachesApp) {
 
 TEST(Typing, KeepEditingWordAfterBackspace) {
     EXPECT_EQ(typed("Vieet<BS>tj"), std::string("Việt"));
-    EXPECT_EQ(typed("toans<BS>n"), std::string("toán")); // dau van con tren a
+    EXPECT_EQ(typed("toans<BS>n"), std::string("toán")); // Dấu vẫn còn trên "a".
 }
 
 TEST(Typing, ResumeWordAfterCursorMoved) {
     Session s;
     s.type("Vieet ");
-    s.type("<BS>j"); // xoa dau cach roi them dau nang cho tu truoc
+    s.type("<BS>j"); // Xoá dấu cách rồi thêm dấu nặng cho từ trước.
     EXPECT_EQ(s.screen(), std::string("Việt"));
 }
 
@@ -164,22 +164,22 @@ TEST(Typing, NoResumeAfterSpaceOrPunctuation) {
 }
 
 TEST(Typing, LaggingSurroundingTextNeverCorruptsText) {
-    // LibreOffice Writer bao chu truoc con tro cham mot phim: sau "Cộng " van bao "Cộng".
-    // Bo go khong duoc nap lai "Cộng" roi xoa mat dau cach (loi "Coongjh").
+    // LibreOffice Writer báo chữ trước con trỏ chậm một phím: sau "Cộng " vẫn báo "Cộng".
+    // Bộ gõ không được nạp lại "Cộng" rồi xoá mất dấu cách (lỗi "Coongjh").
     Session s(test::App::LaggingSurroundingText);
     s.type("Coongj hoaf xax hooij<ENTER>Vieetj Nam");
     EXPECT_EQ(s.screen(), std::string("Cộng hoà xã hội\nViệt Nam"));
 }
 
 TEST(Typing, LaggingSurroundingTextSkipsResumeAfterBackspace) {
-    // Surrounding text cu (con "t") khong khop chu bo go biet -> khong nap lai, go tu moi.
+    // Surrounding text cũ (còn "t") không khớp chữ bộ gõ biết -> không nạp lại, gõ từ mới.
     Session s(test::App::LaggingSurroundingText);
     s.type("Vieet<BS>tj");
     EXPECT_EQ(s.screen(), std::string("Viêtj"));
 }
 
 TEST(Typing, TerminalCannotResumeWord) {
-    // Terminal khong gui surrounding text: sau Backspace bo go khong biet tu truoc.
+    // Terminal không gửi surrounding text: sau Backspace bộ gõ không biết từ trước.
     Session s(test::App::Terminal);
     s.type("Vieet<BS>tj");
     EXPECT_EQ(s.screen(), std::string("Viêtj"));
@@ -215,7 +215,7 @@ TEST(Typing, LiteralWordShowsKeysAsTyped) {
 }
 
 TEST(Typing, FocusLossNeverDeletesOldWord) {
-    // Sau khi mat focus, bo go khong con nho tu cu nen khong duoc xoa no.
+    // Sau khi mất focus, bộ gõ không còn nhớ từ cũ nên không được xoá nó.
     Session s(test::App::Terminal);
     s.type("Vieetj");
     s.focusLost();
@@ -223,7 +223,7 @@ TEST(Typing, FocusLossNeverDeletesOldWord) {
     EXPECT_EQ(s.screen(), std::string("Việtá"));
 }
 
-// ---- Doan chu bo go biet chac truoc con tro (kiem tra surrounding text) ----
+// ---- Đoạn chữ bộ gõ biết chắc trước con trỏ (kiểm tra surrounding text) ----
 
 TEST(KnownTail, FollowsWordCommitAndBackspace) {
     Session s;
@@ -245,7 +245,7 @@ TEST(KnownTail, ForgetsAfterEnterOrArrow) {
 }
 
 TEST(ResumeWord, SurvivesAppResetAfterEveryKey) {
-    // Firefox (module GTK cua Fcitx5) goi reset ngay sau moi phim no tu xu ly.
+    // Firefox (module GTK của Fcitx5) gọi reset ngay sau mỗi phím nó tự xử lý.
     Session s;
     for (const char ch: std::string_view("coongj hoaf xax hooij")) {
         s.type(std::string(1, ch));
@@ -255,7 +255,7 @@ TEST(ResumeWord, SurvivesAppResetAfterEveryKey) {
 }
 
 TEST(ResumeWord, AppResetInTerminalNeverDeletesOldWord) {
-    // Khong co surrounding text thi khong nap lai duoc: chi duoc go tiep, khong xoa chu cu.
+    // Không có surrounding text thì không nạp lại được: chỉ được gõ tiếp, không xoá chữ cũ.
     Session s(test::App::Terminal);
     s.type("Vieetj");
     s.appReset();
@@ -267,11 +267,11 @@ TEST(ResumeWord, RefusesStaleSurroundingText) {
     InputProcessor p(makeTelex());
     DirectOutput out;
     (void) out.apply(Result{.action = Action::COMMIT, .text = "Cộng ", .forwardKey = false}, key(" "));
-    EXPECT_FALSE(engine::resumeWord(p, out, U"Cộng")); // app chua cap nhat dau cach
+    EXPECT_FALSE(engine::resumeWord(p, out, U"Cộng")); // App chưa cập nhật dấu cách.
     EXPECT_TRUE(p.empty());
 }
 
-// ---- Dau cau va tu khong phai tieng Viet ----
+// ---- Dấu câu và từ không phải tiếng Việt ----
 
 TEST(Typing, PunctuationEndsWordAndKeepsMarks) {
     for (const auto app: {test::App::SurroundingText, test::App::LaggingSurroundingText, test::App::Terminal}) {
@@ -288,7 +288,7 @@ TEST(Typing, NonVietnameseWordKeepsRawKeys) {
 }
 
 TEST(Typing, RealVietnameseWordsSurviveWordEnd) {
-    // Moi tu tieng Viet go xong roi Space phai giu nguyen dau, khong bi tra ve phim tho.
+    // Mọi từ tiếng Việt gõ xong rồi Space phải giữ nguyên dấu, không bị trả về phím thô.
     const auto telex = engine::makeTelex();
     for (const char* word: {"việt",  "giữa",  "quốc",  "người",  "khuỷu", "nguyễn", "thuở",  "hươu",  "khoèo",
                             "ngoáo", "toẹt",  "loắt",  "thuê",   "quậy",  "yêu",    "yến",   "oải",   "ỉa",
@@ -309,10 +309,10 @@ TEST(Typing, EnglishWordsKeepRawKeys) {
 }
 
 TEST(Typing, LoneUoBecomesUHornO) {
-    // Telex khong co phim cho "uơ": go "thuowr" thay "thưở", het tu thi thanh "thuở".
+    // Telex không có phím cho "uơ": gõ "thuowr" thấy "thưở", hết từ thì thành "thuở".
     EXPECT_EQ(typed("thuowr "), std::string("thuở "));
     EXPECT_EQ(typed("huow,"), std::string("huơ,"));
-    EXPECT_EQ(typed("thuowngf "), std::string("thường ")); // co phu am cuoi: giu "ươ"
+    EXPECT_EQ(typed("thuowngf "), std::string("thường ")); // Có phụ âm cuối: giữ "ươ".
     EXPECT_EQ(typed("nguwowif "), std::string("người "));
 }
 
@@ -326,7 +326,7 @@ TEST(ResumeWord, RebuildsUHornOAndDoubleO) {
 }
 
 TEST(ResumeWord, ContinuesWordWithUHornO) {
-    // App dang co "huơ" truoc con tro; go them thanh hoi phai ra "huở", khong thanh "hưở".
+    // App đang có "huơ" trước con trỏ; gõ thêm thanh hỏi phải ra "huở", không thành "hưở".
     EXPECT_EQ(typed("huow <BS>r"), std::string("huở"));
 }
 
@@ -343,6 +343,6 @@ TEST(Typing, ForeignWordThenEnterSendsRawWord) {
 }
 
 TEST(Typing, NoResumeIntoPunctuation) {
-    // "việt." roi go chu: tu moi, khong nap lai "việt" qua dau cham.
+    // "việt." rồi gõ chữ: từ mới, không nạp lại "việt" qua dấu chấm.
     EXPECT_EQ(typed("vieetj.as"), std::string("việt.á"));
 }

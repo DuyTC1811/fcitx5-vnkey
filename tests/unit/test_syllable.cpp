@@ -1,9 +1,9 @@
-// AM TIET: kiem tra hop le (phu am dau, van, phu am cuoi), vi tri dau thanh, ghep chu.
+// Âm tiết: kiểm tra hợp lệ (phụ âm đầu, vần, phụ âm cuối), vị trí dấu thanh, ghép chữ.
 #include "helpers.h"
 #include "syllable.h"
 
 namespace {
-    // Dung am tiet tu cac phan (chu thuong), vi du syllable("ng", "ươ", "i", 2) = "người".
+    // Dựng âm tiết từ các phần (chữ thường). Ví dụ: syllable("ng", "ươ", "i", 2) = "người".
     engine::Syllable syllable(const std::u32string_view initial, const std::u32string_view vowel,
                               const std::u32string_view coda = U"", const int tone = 0) {
         engine::Syllable s;
@@ -43,7 +43,7 @@ TEST(Syllable, InitialOkRejectsForeignConsonants) {
 TEST(Syllable, IsVietnameseAcceptsRealSyllables) {
     EXPECT_TRUE(syllable(U"v", U"iê", U"t", 5).isVietnamese());  // việt
     EXPECT_TRUE(syllable(U"ng", U"ươi", U"", 2).isVietnamese()); // người
-    EXPECT_TRUE(syllable(U"g", U"iưa", U"", 4).isVietnamese());  // giữa: "gi" la phu am dau
+    EXPECT_TRUE(syllable(U"g", U"iưa", U"", 4).isVietnamese());  // giữa: "gi" là phụ âm đầu.
     EXPECT_TRUE(syllable(U"qu", U"ô", U"c", 1).isVietnamese());  // quốc
     EXPECT_TRUE(syllable(U"kh", U"uyu", U"", 3).isVietnamese()); // khuỷu
     EXPECT_TRUE(syllable(U"th", U"uơ", U"", 3).isVietnamese());  // thuở
@@ -54,9 +54,9 @@ TEST(Syllable, IsVietnameseAcceptsRealSyllables) {
 TEST(Syllable, IsVietnameseRejectsForeignWords) {
     EXPECT_FALSE(syllable(U"", U"ue", U"", 3).isVietnamese()); // "user" -> ủe
     EXPECT_FALSE(syllable(U"f", U"i", U"", 4).isVietnamese()); // "fix" -> fĩ
-    EXPECT_FALSE(syllable(U"h", U"ea").isVietnamese());        // van "ea" khong co
-    EXPECT_FALSE(syllable(U"t", U"a", U"x").isVietnamese());   // phu am cuoi "x" khong co
-    EXPECT_FALSE(syllable(U"t", U"").isVietnamese());          // chua co nguyen am
+    EXPECT_FALSE(syllable(U"h", U"ea").isVietnamese());        // Không có vần "ea".
+    EXPECT_FALSE(syllable(U"t", U"a", U"x").isVietnamese());   // Không có phụ âm cuối "x".
+    EXPECT_FALSE(syllable(U"t", U"").isVietnamese());          // Chưa có nguyên âm.
 }
 
 TEST(Syllable, ToneGoesOnMarkedVowel) {
@@ -85,6 +85,6 @@ TEST(Syllable, ToneStyleForOaOeUy) {
 TEST(Syllable, StopFinalNeedsSacOrNang) {
     EXPECT_TRUE(syllable(U"h", U"o", U"c", 1).toneOk());  // hóc
     EXPECT_TRUE(syllable(U"h", U"o", U"c", 5).toneOk());  // học
-    EXPECT_FALSE(syllable(U"h", U"o", U"c", 2).toneOk()); // hòc khong co
-    EXPECT_TRUE(syllable(U"h", U"o", U"n", 2).toneOk());  // hòn: khong phai phu am tac
+    EXPECT_FALSE(syllable(U"h", U"o", U"c", 2).toneOk()); // Không có "hòc".
+    EXPECT_TRUE(syllable(U"h", U"o", U"n", 2).toneOk());  // hòn: không phải phụ âm tắc.
 }

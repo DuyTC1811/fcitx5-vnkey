@@ -1,4 +1,4 @@
-// LUAT GO TELEX: go chuoi phim nao thi app hien chu gi.
+// Luật gõ Telex: gõ chuỗi phím nào thì app hiện chữ gì.
 #include "helpers.h"
 
 using test::expectTyping;
@@ -42,7 +42,7 @@ TEST(Telex, MarkTypedAfterFinalConsonant) {
     });
 }
 
-// Dau mu go SAU nguyen am khac cua van: "hoi" + o -> "hôi", ke ca khi da co thanh.
+// Dấu mũ gõ sau nguyên âm khác của vần: "hoi" + o -> "hôi", kể cả khi đã có thanh.
 TEST(Telex, CircumflexReachesBackOverVowel) {
     expectTyping({
             {.keys = "hoijo", .expected = "hội"},
@@ -59,7 +59,7 @@ TEST(Telex, CircumflexReachesBackOverVowel) {
     });
 }
 
-// Chi khi ra van tieng Viet co dau mu: "hoa" + o khong thanh "hôa".
+// Chỉ khi ra vần tiếng Việt có dấu mũ: "hoa" + o không thành "hôa".
 TEST(Telex, CircumflexReachBackNeedsValidVowel) {
     expectTyping({
             {.keys = "hoao", .expected = "hoao"},
@@ -145,7 +145,7 @@ TEST(Telex, NonVietnameseWordsStayLiteral) {
 }
 
 TEST(Telex, KeysForRebuildsEveryWord) {
-    // keysFor dung de nap lai tu co san trong app: go lai cac phim do phai ra dung tu.
+    // keysFor dùng để nạp lại từ có sẵn trong app: gõ lại các phím đó phải ra đúng từ.
     const auto telex = engine::makeTelex();
     for (const char* word: {"việt", "Việt", "VIỆT", "đường", "người", "hoá", "quả", "giữa", "Đồng", "ươ", "kafka"}) {
         SCOPED_INFO(word);
@@ -159,5 +159,5 @@ TEST(Telex, KeysForRebuildsEveryWord) {
 TEST(Telex, KeysForCancelsCircumflexOnDoubleO) {
     const auto telex = engine::makeTelex();
     EXPECT_EQ(engine::toUtf8(telex->keysFor(U"xoong")), std::string("xooong"));
-    EXPECT_EQ(engine::toUtf8(telex->keysFor(U"thuở")), std::string("thuowr")); // restore() sua "ươ" -> "uơ"
+    EXPECT_EQ(engine::toUtf8(telex->keysFor(U"thuở")), std::string("thuowr")); // restore() sửa "ươ" -> "uơ".
 }

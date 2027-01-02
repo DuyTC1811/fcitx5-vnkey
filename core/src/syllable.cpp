@@ -6,7 +6,7 @@
 
 namespace engine {
     namespace {
-        // BẢN NFC: NGUYÊN ÂM GỐC  x THANH ĐIỆU -> KÝ TỰ XOẠN SẴN
+        // Bảng NFC: nguyên âm gốc x thanh điệu -> ký tự dựng sẵn. Ví dụ: hàng 'ê', cột 5 -> 'ệ'.
         constexpr std::u32string_view BASES = U"aăâeêioôơuưy";
         constexpr char32_t TONE_TABLE[12][6] = {
                 {U'a', U'á', U'à', U'ả', U'ã', U'ạ'}, {U'ă', U'ắ', U'ằ', U'ẳ', U'ẵ', U'ặ'},
@@ -44,29 +44,29 @@ namespace engine {
         constexpr bool isValidCoda(const std::u32string_view c) noexcept {
             switch (c.size()) {
                 case 0:
-                    return true; // coda rỗng hợp lệ
+                    return true; // Không có phụ âm cuối cũng hợp lệ: "ba".
                 case 1:
                     return c[0] == U'c' || c[0] == U'm' || c[0] == U'n' || c[0] == U'p' || c[0] == U't';
                 case 2:
-                    return (c[0] == U'c' && c[1] == U'h') // ch
-                           || (c[0] == U'n' && (c[1] == U'g' || c[1] == U'h')); // ng, nh
+                    return (c[0] == U'c' && c[1] == U'h') // "ch": "sách".
+                           || (c[0] == U'n' && (c[1] == U'g' || c[1] == U'h')); // "ng", "nh": "sang", "xanh".
                 default:
                     return false;
             }
         }
-        // Phu am dau tieng Viet ("gi", "qu" tinh la phu am dau; rong = tu bat dau bang nguyen am).
+        // Phụ âm đầu tiếng Việt. "gi", "qu" tính là phụ âm đầu; rỗng là từ bắt đầu bằng nguyên âm ("anh").
         constexpr std::u32string_view INITIALS[] = {
                 U"",   U"b",  U"c",  U"ch", U"d",  U"đ",  U"g",  U"gh", U"gi", U"h", U"k",  U"kh", U"l",  U"m",  U"n",
                 U"ng", U"ngh", U"nh", U"p", U"ph", U"q",  U"qu", U"r",  U"s",  U"t", U"th", U"tr", U"v",  U"x",
         };
 
-        // Phan nguyen am (bo thanh) cua cac van tieng Viet.
+        // Phần nguyên âm (bỏ thanh) của các vần tiếng Việt. Ví dụ: "người" -> "ươi", "việt" -> "iê".
         constexpr std::u32string_view NUCLEI[] = {
-                U"a",  U"ă",  U"â",  U"e",  U"ê",  U"i",  U"o",  U"ô",  U"ơ",  U"u",  U"ư",  U"y",                // don
-                U"ai", U"ao", U"au", U"ay", U"âu", U"ây", U"eo", U"êu", U"ia", U"iê", U"iu", U"oa", U"oă", U"oe", // doi
+                U"a",  U"ă",  U"â",  U"e",  U"ê",  U"i",  U"o",  U"ô",  U"ơ",  U"u",  U"ư",  U"y",                // Đơn.
+                U"ai", U"ao", U"au", U"ay", U"âu", U"ây", U"eo", U"êu", U"ia", U"iê", U"iu", U"oa", U"oă", U"oe", // Đôi.
                 U"oi", U"oo", U"ôi", U"ơi", U"ua", U"uâ", U"uê", U"ui", U"uô", U"uơ", U"uy", U"ưa", U"ưi", U"ưu",
                 U"ươ", U"yê",
-                U"iêu", U"yêu", U"oai", U"oay", U"oao", U"oeo", U"uây", U"uôi", U"ươi", U"ươu", U"uya", U"uyê", // ba
+                U"iêu", U"yêu", U"oai", U"oay", U"oao", U"oeo", U"uây", U"uôi", U"ươi", U"ươu", U"uya", U"uyê", // Ba.
                 U"uyu",
         };
 
@@ -124,8 +124,8 @@ namespace engine {
         }
 
         std::u32string out = initial + v + coda;
-        // Ap case dung MOT cho duy nhat. Moi transform deu bao toan do dai
-        // (d->đ, uo->ươ, a->á) nen cac co luon thang hang voi out.
+        // Áp chữ hoa đúng một chỗ duy nhất. Mọi biến đổi đều giữ nguyên độ dài
+        // (d -> đ, uo -> ươ, a -> á) nên các cờ luôn thẳng hàng với out. Ví dụ: "VIEETJ" -> "VIỆT".
         size_t i = 0;
         const auto applyFlags = [&](const std::vector<bool>& flags) {
             for (const bool up: flags) {
@@ -146,8 +146,8 @@ namespace engine {
             return -1;
         }
 
-        // Quy tac 1: co nguyen am mang dau chu (â ê ô ơ ư ă) -> dau thanh dat vao no
-        // Lay cai CUOI (uong -> dau tren ơ: "ươ")
+        // Quy tắc 1: có nguyên âm mang dấu chữ (â ê ô ơ ư ă) thì thanh đặt vào nó.
+        // Lấy cái cuối cùng. Ví dụ: "ươ" -> thanh trên "ơ" ("đường").
         for (int i = static_cast<int>(vowel.size()) - 1; i >= 0; --i) {
             if (isMarkedVowel(vowel[i])) {
                 return i;
@@ -160,7 +160,7 @@ namespace engine {
         }
         const int n = static_cast<int>(vowel.size()) - start;
 
-        // Quy tac 2: co phu am cuoi -> dau tren nguyen am cuoi ("toán", "học")
+        // Quy tắc 2: có phụ âm cuối thì thanh trên nguyên âm cuối. Ví dụ: "toán", "học".
         if (!coda.empty()) {
             return static_cast<int>(vowel.size()) - 1;
         }
@@ -171,7 +171,7 @@ namespace engine {
         if (n == 3) {
             return start + 1;
         }
-        // 2 nguyen am: oa/oe/uy kieu moi -> dau cuoi ("hoá"); kieu cu -> dau dau ("hóa")
+        // Hai nguyên âm "oa", "oe", "uy": kiểu mới đặt thanh ở sau ("hoá"), kiểu cũ ở trước ("hóa").
         const auto eff = std::u32string_view(vowel).substr(start);
         if (eff == U"oa" || eff == U"oe" || eff == U"uy") {
             return newToneStyle ? start + 1 : start;
@@ -180,13 +180,13 @@ namespace engine {
     }
 
     bool Syllable::structureOk() const {
-        // Coda hop le: rong, c, ch, m, n, ng, nh, p, t
-        // (i/y/o/u cuoi da duoc phan vao vowel roi)
+        // Phụ âm cuối hợp lệ: rỗng, c, ch, m, n, ng, nh, p, t.
+        // "i", "y", "o", "u" cuối đã được xếp vào vowel rồi. Ví dụ: "mai" -> vowel "ai", coda rỗng.
         return isValidCoda(coda);
     }
 
     bool Syllable::toneOk() const {
-        return !isStopCoda(coda) || tone == 1 || tone == 5; // SẮC HOẶC NẶNG
+        return !isStopCoda(coda) || tone == 1 || tone == 5; // Sắc hoặc nặng.
     }
 
     bool Syllable::initialOk() const {
@@ -196,7 +196,7 @@ namespace engine {
     bool Syllable::isVietnamese() const {
         std::u32string_view nucleus = vowel;
         if (initial == U"g" && nucleus.size() >= 2 && nucleus[0] == U'i') {
-            nucleus.remove_prefix(1); // "gi" la phu am dau: "giữa" -> van "ưa"
+            nucleus.remove_prefix(1); // "gi" là phụ âm đầu: "giữa" -> vần "ưa".
         }
         return initialOk() && isOneOf(NUCLEI, nucleus) && isValidCoda(coda);
     }

@@ -8,7 +8,12 @@
 
 namespace engine {
     namespace {
-        // App tự làm gì với phím này nếu bộ gõ trả phím lại? Không biết chắc thì nullopt.
+        /// App tự làm gì với phím này nếu bộ gõ trả phím lại.
+        ///
+        /// Ví dụ: 'a' -> chèn "a"; Space -> chèn " "; Backspace -> xoá 1; Enter, Ctrl+S -> không biết chắc.
+        ///
+        /// @param key  Phím gốc.
+        /// @return Việc app tự làm; nullopt nếu không biết chắc.
         std::optional<Edit> naturalEdit(const KeyInput& key) {
             if (key.ctrlOrAlt) {
                 return std::nullopt;
@@ -28,7 +33,13 @@ namespace engine {
             }
         }
 
-        // Edit trùng hẳn với việc app tự làm -> để app nhận phím gốc, không sửa chữ.
+        /// Để app nhận phím gốc nếu Edit trùng hẳn với việc app tự làm.
+        ///
+        /// Ví dụ: gõ "v" -> Edit {chèn "v"} trùng với app tự làm -> trả Edit rỗng, app nhận "v".
+        ///
+        /// @param edit  Việc sửa chữ bộ gõ định làm.
+        /// @param key   Phím gốc.
+        /// @return Edit rỗng nếu app tự làm là đủ; ngược lại trả `edit`.
         Edit preferNaturalKey(Edit edit, const KeyInput& key) {
             if (const auto natural = naturalEdit(key);
                 natural && natural->backspaces == edit.backspaces && natural->insert == edit.insert) {
@@ -69,7 +80,7 @@ namespace engine {
                 shown_.clear();
                 tail_ = std::move(committed);
                 if (!edit.consumeKey) {
-                    appHandles(key); // Enter/Tab/Backspace... di tiep vao app sau chu vua chot
+                    appHandles(key); // Enter, Tab, Backspace... đi tiếp vào app sau chữ vừa chốt.
                     return edit;
                 }
                 return preferNaturalKey(std::move(edit), key);
@@ -85,7 +96,7 @@ namespace engine {
             }
             return;
         }
-        tail_.clear(); // Enter, mui ten, phim tat...: khong biet chac chu truoc con tro nua
+        tail_.clear(); // Enter, mũi tên, phím tắt...: không biết chắc chữ trước con trỏ nữa.
     }
 
     void DirectOutput::reset() {
@@ -103,15 +114,25 @@ namespace engine {
     }
 
     namespace {
-        // Chu cai Latin hoac chu tieng Viet (bo thanh roi la a-z hoac ă â ê ô ơ ư đ).
+        /// Có phải chữ cái Latin hoặc chữ tiếng Việt (bỏ thanh rồi là a-z hoặc ă â ê ô ơ ư đ).
+        ///
+        /// Ví dụ: 'a', 'Ệ', 'đ' -> true; '1', ' ', '.' -> false.
+        ///
+        /// @param c  Ký tự cần xét.
+        /// @return true nếu là chữ của một từ.
         bool isWordLetter(const char32_t c) {
             const char32_t base = splitTone(toLowerVi(c)).first;
             return (base >= U'a' && base <= U'z') || std::u32string_view(U"ăâêôơưđ").contains(base);
         }
 
-        // Tu (chu cai Latin/tieng Viet) nam sat ngay truoc con tro; rong neu khong co hoac qua dai.
+        /// Lấy từ nằm sát ngay trước con trỏ.
+        ///
+        /// Ví dụ: "xin chào viê" -> "viê"; "xin chào " -> rỗng; một chuỗi 11 chữ cái liền -> rỗng (quá dài).
+        ///
+        /// @param textBeforeCursor  Chữ trước con trỏ.
+        /// @return Từ cuối; rỗng nếu không có hoặc dài quá 10 ký tự.
         std::u32string_view lastWord(const std::u32string_view textBeforeCursor) {
-            constexpr size_t maxLength = 10; // tu tieng Viet dai nhat ~7 ky tu ("nghiêng")
+            constexpr size_t maxLength = 10; // Từ tiếng Việt dài nhất khoảng 7 ký tự ("nghiêng").
             size_t start = textBeforeCursor.size();
             while (start > 0 && isWordLetter(textBeforeCursor[start - 1])) {
                 --start;
@@ -125,7 +146,7 @@ namespace engine {
         if (!processor.empty()) {
             return false;
         }
-        // Surrounding text phai khop doan chu bo go biet chac, va tu can nap nam tron trong doan do.
+        // Surrounding text phải khớp đoạn chữ bộ gõ biết chắc, và từ cần nạp nằm trọn trong đoạn đó.
         const std::u32string& tail = output.knownTail();
         if (tail.empty() || !textBeforeCursor.ends_with(tail)) {
             return false;

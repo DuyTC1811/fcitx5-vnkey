@@ -125,18 +125,25 @@ namespace engine {
             }
         }
 
-        // ÁP DỤNG DẤU CHỮ VÀO NGUYÊN ÂM
+        /// Đặt dấu chữ (mũ hoặc móc) vào nguyên âm.
+        ///
+        /// Dấu đặt vào nguyên âm cuối cùng nhận được dấu đó, trừ các cặp "uo", "ua" với dấu móc.
+        /// Ví dụ: "uo" + móc -> "ươ"; "ua" + móc -> "ưa"; "ie" + mũ -> "iê".
+        ///
+        /// @param vowel    Nguyên âm, được sửa tại chỗ.
+        /// @param mark     MARK_CIRCUMFLEX hoặc MARK_HORN.
+        /// @param initial  Phụ âm đầu: với "q"/"qu" thì "u" thuộc phụ âm đầu, không nhận dấu.
         void applyMarkToVowel(std::u32string& vowel, const int mark, const std::u32string& initial) {
             if (mark == MARK_HORN && initial != U"qu" && initial != U"q") {
                 for (size_t i = 0; i + 1 < vowel.size(); ++i) {
-                    // Cap "uo" -> "ươ": horn ca doi (huowng -> hương)
+                    // Cặp "uo" -> "ươ": cả hai cùng nhận móc. Ví dụ: "huowng" -> "hương".
                     if (vowel[i] == U'u' && vowel[i + 1] == U'o') {
                         vowel[i] = U'ư';
                         vowel[i + 1] = U'ơ';
                         return;
                     }
-                    // Cap "ua" -> "ưa": horn vao u, KHONG phai a (ruawr -> rửa, muaw -> mưa)
-                    // Voi q/qu thi u thuoc phu am dau, a moi nhan horn (quawng -> quăng)
+                    // Cặp "ua" -> "ưa": móc vào "u", không phải "a". Ví dụ: "ruawr" -> "rửa", "muaw" -> "mưa".
+                    // Với "q"/"qu" thì "u" thuộc phụ âm đầu, "a" mới nhận móc: "quawng" -> "quăng".
                     if (vowel[i] == U'u' && vowel[i + 1] == U'a') {
                         vowel[i] = U'ư';
                         return;
@@ -163,8 +170,14 @@ namespace engine {
             }
         }
 
-        // Telex khong co phim rieng cho "uơ": "thuowr" luon ra "thưở". Nhung "ươ" khong co phu am
-        // cuoi thi khong phai van tieng Viet, tu that la "uơ" (thuở, huơ, thuơ).
+        /// Sửa vần "ươ" không có phụ âm cuối thành "uơ".
+        ///
+        /// Telex không có phím riêng cho "uơ": gõ "thuowr" luôn ra "thưở". Nhưng "ươ" không có
+        /// phụ âm cuối thì không phải vần tiếng Việt, từ thật là "uơ".
+        /// Ví dụ: "thưở" -> "thuở", "hươ" -> "huơ"; "thương" giữ nguyên (có "ng").
+        ///
+        /// @param syl  Âm tiết cần sửa.
+        /// @return Âm tiết đã sửa.
         Syllable withLoneUo(Syllable syl) {
             if (syl.coda.empty() && syl.vowel == U"ươ") {
                 syl.vowel = U"uơ";
@@ -181,6 +194,7 @@ namespace engine {
     void InputProcessor::reset() {
         raw_.clear();
         flat_.clear();
+        foreign_.clear();
         syl_ = Syllable{};
         literal_ = false;
         delayedMark_ = false;
@@ -195,14 +209,13 @@ namespace engine {
             return true;
         }
         if (const Syllable fixed = withLoneUo(syl_); !literal_ && fixed.compose(cfg_.newToneStyle) == word) {
-            syl_ = fixed; // "thuở": phim "thuowr" ra "thưở", sua lai cho dung chu trong app
+            syl_ = fixed; // "thuở": phím "thuowr" ra "thưở", sửa lại cho đúng chữ trong app.
             return true;
         }
         reset();
         return false;
     }
 
-    // BUFFER HIỆN TẠI DƯỚI DẠNG UTF8
     std::string InputProcessor::preedit() const {
         if (literal_) {
             return toUtf8(flat_);
@@ -218,14 +231,12 @@ namespace engine {
         return {.action = Action::UPDATE_PREEDIT, .text = preedit()};
     }
 
-    // Chu chot khi het tu (Space, dau cau, Enter, Tab). Tu khong thanh tieng Viet thi tra lai
-    // cac phim da go: "user" dang hien "ủe" -> chot "user".
     std::string InputProcessor::finishedWord() const {
         if (!cfg_.spellCheck) {
             return preedit();
         }
         if (!syl_.initialOk()) {
-            return toUtf8(raw_); // "class": "cl" khong la phu am dau -> giu ca "ss", khong gop thanh "clas"
+            return toUtf8(foreign_); // "class": "cl" không là phụ âm đầu -> giữ cả "ss", không gộp thành "clas".
         }
         if (literal_) {
             return preedit();
@@ -233,17 +244,17 @@ namespace engine {
         if (!syl_.isVietnamese()) {
             return toUtf8(flat_);
         }
-        return toUtf8(withLoneUo(syl_).compose(cfg_.newToneStyle)); // "thuowr " -> "thuở "
+        return toUtf8(withLoneUo(syl_).compose(cfg_.newToneStyle)); // "thuowr " -> "thuở ".
     }
 
-    // XỬ LÝ 1 PHÍM KÝ TỰ: TRANSFORM HOẶC APPEND
     void InputProcessor::feedChar(const char32_t orig) {
         const char32_t low = toLowerVi(orig);
         const bool upper = low != orig;
-        raw_ += orig; // giu phim goc cho ESCAPE va replay
+        raw_ += orig; // Giữ phím gốc cho Esc và khi nạp lại từ.
+        foreign_ += orig;
 
         if (literal_) {
-            flat_ += orig; // tu da vo: chi noi them de hien/commit
+            flat_ += orig; // Từ đã không phải tiếng Việt: chỉ nối thêm để hiện/chốt. Ví dụ: "kafk" + "a" -> "kafka".
             return;
         }
 
@@ -256,7 +267,7 @@ namespace engine {
                     break;
 
                 case Transform::Kind::CANCEL_TONE:
-                    eraseLastKey(flat_, low); // "ff" -> con MOT f trong flat
+                    eraseLastKey(flat_, low); // "ff" -> còn một "f" trong flat_.
                     syl_.tone = 0;
                     syl_.pushCoda(low, upper);
                     break;
@@ -266,14 +277,15 @@ namespace engine {
                         syl_.initial = U"đ";
                     } else {
                         if (!syl_.coda.empty()) {
-                            delayedMark_ = true; // "dat" + a, "goc" + o
+                            delayedMark_ = true; // Dấu gõ sau phụ âm cuối. Ví dụ: "dat" + "a", "goc" + "o".
                         }
                         applyMarkToVowel(syl_.vowel, tf->value, syl_.initial);
                     }
                     break;
 
                 case Transform::Kind::CANCEL_MARK:
-                    eraseLastKey(flat_, low); // "aaa" -> flat "aa"
+                    eraseLastKey(flat_, low); // "aaa" -> flat_ "aa".
+                    eraseLastKey(foreign_, low);
                     delayedMark_ = false;
                     if (tf->value == MARK_DSTROKE) {
                         syl_.initial = U"d";
@@ -320,14 +332,14 @@ namespace engine {
                     break;
             }
         }
-        flat_ += orig; // moi phim deu vao flat — tone key phai hien lai neu tu vo (kafka)
+        flat_ += orig; // Mọi phím đều vào flat_: phím thanh phải hiện lại nếu từ không phải tiếng Việt ("kafka").
         if (cfg_.spellCheck && !syl_.structureOk()) {
             literal_ = true;
         }
     }
 
     Result InputProcessor::process(const KeyInput key) {
-        // Helper: chot chu dang go + van chuyen phim goc cho app
+        // Chốt chữ đang gõ và vẫn chuyển phím gốc cho app.
         const auto commitAndForward = [this](std::string text) {
             Result r{.action = Action::COMMIT, .text = std::move(text)};
             r.forwardKey = true;
@@ -339,7 +351,7 @@ namespace engine {
             if (raw_.empty()) {
                 return {.action = Action::PASS_THROUGH, .text = ""};
             }
-            return commitAndForward(preedit()); // Ctrl+S giua chung: chot chu, app van nhan Ctrl+S
+            return commitAndForward(preedit()); // Ctrl+S giữa chừng: chốt chữ, app vẫn nhận Ctrl+S.
         }
 
         using S = KeyInput::Special;
@@ -348,8 +360,9 @@ namespace engine {
                 if (raw_.empty()) {
                     return {.action = Action::PASS_THROUGH, .text = ""};
                 }
-                // App tu xoa (giu phim thi app tu lap phim — bo go khong nuot lan nhan dau);
-                // bo go quen tu dang go. Go tiep thi addon nap lai tu bang restore().
+                // App tự xoá (giữ phím thì app tự lặp phím, nên bộ gõ không nuốt lần nhấn đầu),
+                // bộ gõ quên từ đang gõ. Gõ tiếp thì addon nạp lại từ bằng restore().
+                // Ví dụ: "việt" + Backspace -> app còn "việ", gõ "n" -> nạp lại "việ" rồi thành "viện".
                 return commitAndForward(preedit());
             }
 
@@ -358,7 +371,7 @@ namespace engine {
                     return {.action = Action::PASS_THROUGH, .text = ""};
                 }
                 if (syl_.tone == 0) {
-                    return commitAndForward(preedit()); // khong co dau -> chot chu, app tu xoa ben phai
+                    return commitAndForward(preedit()); // Không có thanh: chốt chữ, app tự xoá bên phải.
                 }
                 syl_.tone = 0;
                 return show();
@@ -368,7 +381,7 @@ namespace engine {
                 if (raw_.empty()) {
                     return {.action = Action::PASS_THROUGH, .text = ""};
                 }
-                // COMMIT THÊM KHOẢNG TRẮNG
+                // Chốt chữ kèm dấu cách. Ví dụ: "vieetj" + Space -> "việt ".
                 Result r{.action = Action::COMMIT, .text = finishedWord() + " "};
                 reset();
                 return r;
@@ -379,8 +392,8 @@ namespace engine {
                 if (raw_.empty()) {
                     return {.action = Action::PASS_THROUGH, .text = ""};
                 }
-                // Commit chu, roi van chuyen phim goc cho app
-                // (Enter co the la "gui tin nhan", Tab la nhay o — khong duoc nuot)
+                // Chốt chữ rồi vẫn chuyển phím gốc cho app: Enter có thể là "gửi tin nhắn",
+                // Tab là nhảy ô, nên không được nuốt.
                 return commitAndForward(finishedWord());
             }
 
@@ -404,7 +417,7 @@ namespace engine {
             return commitAndForward(preedit());
         }
 
-        // Dau cau, chu so...: ket thuc tu nhu Space ("vieetj." -> "việt."), khong ghep vao am tiet.
+        // Dấu câu, chữ số...: kết thúc từ như Space, không ghép vào âm tiết. Ví dụ: "vieetj." -> "việt.".
         const bool latinLetter = (key.ch >= U'a' && key.ch <= U'z') || (key.ch >= U'A' && key.ch <= U'Z');
         if (!latinLetter) {
             if (raw_.empty()) {

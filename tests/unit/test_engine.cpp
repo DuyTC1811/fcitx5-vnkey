@@ -1,5 +1,5 @@
-// CO CHE InputProcessor: Action/Result tung loai phim, cau hinh, literal, backspace, vong doi buffer.
-// Luat telex da co test_telex.cpp; o day telex chi la vi du.
+// Cơ chế InputProcessor: Action/Result từng loại phím, cấu hình, literal, Backspace, vòng đời bộ đệm.
+// Luật Telex đã có test_telex.cpp; ở đây Telex chỉ là ví dụ.
 #include "helpers.h"
 
 using engine::Action;
@@ -33,7 +33,7 @@ TEST(Engine, SpaceCommitsWordWithSpace) {
 }
 
 TEST(Engine, CommitKeysForwardOriginalKey) {
-    // Enter/Tab/Ctrl+.../mui ten: chot chu roi app VAN nhan phim goc.
+    // Enter/Tab/Ctrl+.../mũi tên: chốt chữ rồi app vẫn nhận phím gốc.
     for (const char* key: {"<ENTER>", "<TAB>", "<C-s>", "<LEFT>"}) {
         SCOPED_INFO(key);
         InputProcessor p(makeTelex());
@@ -65,22 +65,22 @@ TEST(Engine, SpellCheckSwitchesToLiteral) {
 TEST(Engine, LiteralModeAppendsKeysAsIs) {
     InputProcessor p(makeTelex());
     press(p, "kafks");
-    EXPECT_EQ(p.preedit(), std::string("kafks")); // 's' la chu, khong phai dau sac
+    EXPECT_EQ(p.preedit(), std::string("kafks")); // 's' là chữ, không phải dấu sắc.
 }
 
 TEST(Engine, LiteralShowsMergedKeysButEscapeGivesRaw) {
     InputProcessor p(makeTelex());
     press(p, "kaffka");
-    EXPECT_EQ(p.preedit(), std::string("kafka")); // "ff" gop con mot f
+    EXPECT_EQ(p.preedit(), std::string("kafka")); // "ff" gộp còn một "f".
     EXPECT_EQ(press(p, "<ESC>").text, std::string("kaffka"));
 }
 
 TEST(Engine, BackspaceHandsKeyToAppAndForgetsWord) {
-    // App tu xoa (va tu lap phim khi giu nut); bo go chi quen tu dang go.
+    // App tự xoá (và tự lặp phím khi giữ nút); bộ gõ chỉ quên từ đang gõ.
     InputProcessor p(makeTelex());
     const auto r = press(p, "mas<BS>");
     EXPECT_EQ(r.action, Action::COMMIT);
-    EXPECT_EQ(r.text, std::string("má")); // chu da nam trong app, khong doi
+    EXPECT_EQ(r.text, std::string("má")); // Chữ đã nằm trong app, không đổi.
     EXPECT_TRUE(r.forwardKey);
     EXPECT_TRUE(p.empty());
 }
@@ -101,7 +101,7 @@ TEST(Engine, RestoreKeepsLiteralWord) {
 
 TEST(Engine, RestoreRefusesTextItCannotRebuild) {
     InputProcessor p(makeTelex());
-    EXPECT_FALSE(p.restore(U"áá")); // khong go ra duoc bang telex
+    EXPECT_FALSE(p.restore(U"áá")); // Không gõ ra được bằng Telex.
     EXPECT_TRUE(p.empty());
 }
 
@@ -125,7 +125,7 @@ TEST(Engine, EveryCommitClearsBuffer) {
         press(p, std::string("kafka") + key);
         EXPECT_EQ(p.preedit(), std::string(""));
         press(p, "mas");
-        EXPECT_EQ(p.preedit(), std::string("má")); // khong con literal, khong thua tone
+        EXPECT_EQ(p.preedit(), std::string("má")); // Không còn literal, không thừa phím thanh.
     }
 }
 
@@ -137,7 +137,7 @@ TEST(Engine, ResetClearsBuffer) {
     EXPECT_EQ(press(p, "ma").text, std::string("ma"));
 }
 
-// ---- Ket thuc tu bang dau cau, va tu khong phai tieng Viet ----
+// ---- Kết thúc từ bằng dấu câu, và từ không phải tiếng Việt ----
 
 TEST(Engine, PunctuationCommitsWordWithKey) {
     for (const char* key: {".", ",", "!", "?", ";", ":", ")", "2", "-"}) {
@@ -156,7 +156,7 @@ TEST(Engine, PunctuationOnEmptyBufferPassesThrough) {
         SCOPED_INFO(key);
         InputProcessor p(makeTelex());
         EXPECT_EQ(press(p, key).action, Action::PASS_THROUGH);
-        EXPECT_TRUE(p.empty()); // dau cau khong bi giu lai lam dau tu moi
+        EXPECT_TRUE(p.empty()); // Dấu câu không bị giữ lại làm đầu từ mới.
     }
 }
 
@@ -167,7 +167,7 @@ TEST(Engine, LetterAfterPunctuationStartsNewWord) {
 }
 
 TEST(Engine, ForeignWordCommitsRawKeysAtWordEnd) {
-    // Dang go thay "ủe"; het tu (Space, dau cau, Enter, Tab) thi chot dung phim da go.
+    // Đang gõ thấy "ủe"; hết từ (Space, dấu câu, Enter, Tab) thì chốt đúng phím đã gõ.
     for (const char* key: {" ", ".", "<ENTER>", "<TAB>"}) {
         SCOPED_INFO(key);
         InputProcessor p(makeTelex());
@@ -184,14 +184,26 @@ TEST(Engine, ForeignWordKeepsCase) {
 }
 
 TEST(Engine, ForeignInitialKeepsRepeatedKeys) {
-    // "ss" binh thuong gop thanh "s" (mass -> mas), nhung "cl" khong phai phu am dau tieng Viet.
+    // "ss" bình thường gộp thành "s" (mass -> mas), nhưng "cl" không phải phụ âm đầu tiếng Việt.
     InputProcessor p(makeTelex());
     EXPECT_EQ(press(p, "class ").text, std::string("class "));
     EXPECT_EQ(press(p, "mass ").text, std::string("mas "));
 }
 
+TEST(Engine, ForeignInitialDropsCancelledMarkKey) {
+    // "show" đang hiện "shơ"; gõ thêm "w" để huỷ dấu -> hiện "show", hết từ phải chốt "show".
+    // Phím huỷ dấu chữ (ww, aaa, ddd) không phải chữ của từ, khác "ss" trong "class".
+    InputProcessor p(makeTelex());
+    EXPECT_EQ(press(p, "show").text, std::string("shơ"));
+    EXPECT_EQ(press(p, "w").text, std::string("show"));
+    EXPECT_EQ(press(p, " ").text, std::string("show "));
+    EXPECT_EQ(press(p, "show ").text, std::string("show "));
+    EXPECT_EQ(press(p, "SHOWW ").text, std::string("SHOW "));
+    EXPECT_EQ(press(p, "showw<ESC>").text, std::string("showw")); // Esc vẫn trả đúng mọi phím đã gõ.
+}
+
 TEST(Engine, BackspaceAndShortcutsNeverRestoreRawKeys) {
-    // Chi het tu moi tra phim tho; Backspace/Ctrl/mui ten giu chu dang hien de app sua tiep.
+    // Chỉ hết từ mới trả phím thô; Backspace/Ctrl/mũi tên giữ chữ đang hiện để app sửa tiếp.
     for (const char* key: {"<BS>", "<C-s>", "<LEFT>"}) {
         SCOPED_INFO(key);
         InputProcessor p(makeTelex());
@@ -206,7 +218,7 @@ TEST(Engine, SpellCheckOffNeverRestoresRawKeys) {
 
 TEST(Engine, LoneUoBecomesUHornOOnlyAtWordEnd) {
     InputProcessor p(makeTelex());
-    EXPECT_EQ(press(p, "thuowr").text, std::string("thưở")); // dang go: chua biet co "ng" theo sau
+    EXPECT_EQ(press(p, "thuowr").text, std::string("thưở")); // Đang gõ: chưa biết có "ng" theo sau.
     EXPECT_EQ(press(p, " ").text, std::string("thuở "));
 }
 

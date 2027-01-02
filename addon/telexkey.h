@@ -9,27 +9,34 @@
 #include "direct_output.h"
 #include "engine.h"
 
-// State theo tung InputContext (moi o nhap lieu / cua so co buffer rieng).
-// InputProcessor va DirectOutput la lop core thuan, khong the ke thua lop cua Fcitx5,
-// nen ta boc chung vao mot InputContextProperty de Fcitx5 quan ly vong doi.
+/// Trạng thái gõ của một InputContext: mỗi ô nhập liệu hoặc cửa sổ có bộ đệm riêng.
+///
+/// InputProcessor và DirectOutput là lớp core thuần, không kế thừa lớp của Fcitx5, nên được
+/// bọc vào một InputContextProperty để Fcitx5 quản lý vòng đời.
+/// Ví dụ: đang gõ "viê" ở ô A, chuyển sang ô B gõ "a" -> ô A vẫn giữ "viê" của riêng nó.
 class TelexKeyState final : public fcitx::InputContextProperty {
 public:
     TelexKeyState() : processor_(engine::makeTelex()) {}
 
+    /// Quên hết: từ đang gõ và đoạn chữ đã biết. Dùng khi mất focus.
+    ///
+    /// Ví dụ: đang gõ "viê", chuyển cửa sổ -> reset(), quay lại gõ tiếp là từ mới.
     void reset() {
         processor_.reset();
         output_.reset();
     }
 
-    // App tu goi reset (khong phai mat focus): quen tu dang go, giu doan chu da biet de
-    // phim sau nap lai tu tu surrounding text.
+    /// Quên từ đang gõ nhưng giữ đoạn chữ đã biết, để phím sau nạp lại từ từ surrounding text.
+    ///
+    /// Dùng khi app tự gọi reset (không phải mất focus).
+    /// Ví dụ: Firefox reset sau phím "c", gõ "oo" -> nạp lại "c" rồi thành "cô".
     void forgetWord() {
         processor_.reset();
         output_.forgetWord();
     }
 
     engine::InputProcessor processor_;
-    engine::DirectOutput output_; // go thang bang backspace gia: nho chu da dua vao app
+    engine::DirectOutput output_; // Gõ thẳng bằng Backspace giả: nhớ chữ đã đưa vào app.
 };
 
 class TelexKeyEngine final : public fcitx::InputMethodEngine {

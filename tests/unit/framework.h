@@ -1,11 +1,12 @@
 #pragma once
-// Framework test toi gian, khong phu thuoc thu vien ngoai (build offline cho Debian/CI).
+// Framework test tối giản, không phụ thuộc thư viện ngoài (build offline cho Debian/CI).
 //
+// Ví dụ:
 //   TEST(Suite, Name) { EXPECT_EQ(actual, expected); }
 //
-// - Moi TEST tu dang ky, main.cpp chay het (hoac loc theo tham so dong lenh).
-// - EXPECT_* khong dung test khi sai: in ra moi loi trong cung mot test.
-// - SCOPED_INFO(...) gan ngu canh vao loi (dung cho test dang bang).
+// - Mỗi TEST tự đăng ký, main.cpp chạy hết (hoặc lọc theo tham số dòng lệnh).
+// - EXPECT_* không dừng test khi sai: in ra mọi lỗi trong cùng một test.
+// - SCOPED_INFO(...) gắn ngữ cảnh vào lỗi (dùng cho test dạng bảng).
 #include <cstdio>
 #include <string>
 #include <type_traits>
@@ -43,7 +44,14 @@ namespace test {
         return s;
     }
 
-    // ---- In gia tri khi so sanh sai ----
+    // ---- In giá trị khi so sánh sai ----
+
+    /// Viết giá trị thành chữ để in khi so sánh sai.
+    ///
+    /// Ví dụ: std::string("việt") -> "\"việt\""; true -> "true"; 3 -> "3"; Edit -> engine::toString(Edit).
+    ///
+    /// @param s  Giá trị cần in.
+    /// @return Chữ để in.
     inline std::string show(const std::string& s) {
         return '"' + s + '"';
     }
@@ -61,7 +69,7 @@ namespace test {
         } else if constexpr (std::is_arithmetic_v<T>) {
             return std::to_string(v);
         } else {
-            return toString(v); // tim qua ADL (vd: engine::toString(Edit))
+            return toString(v); // Tìm qua ADL. Ví dụ: engine::toString(Edit).
         }
     }
 

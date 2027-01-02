@@ -1,4 +1,4 @@
-// Chay moi TEST da dang ky.  ./test_engine [chuoi-loc]  -> chi chay test co "Suite.Name" chua chuoi loc.
+// Chạy mọi TEST đã đăng ký. Ví dụ: ./test_engine Telex -> chỉ chạy test có "Suite.Name" chứa "Telex".
 #include <cstdio>
 #include <exception>
 #include <string>

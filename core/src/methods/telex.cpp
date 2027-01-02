@@ -15,9 +15,14 @@ namespace engine {
             return !s.empty() && s.back() == c;
         }
 
-        // aa/ee/oo -> â/ê/ô KHI CHỮ CÙNG LOẠI KHÔNG DÙNG CUỐI VĂN: "hoi" + o -> "hôi" (hoijo -> hội),
-        // "cau" + a -> "câu", "kieu" + e -> "kiêu". CHỈ NHẬN KHI KẾT QUẢ LÀ VAN TIẾNG VIỆT CÓ DẤU MŨ,
-        // de "hoa" + o KHÔNG THÀNH "hôa".
+        /// Cho phím aa/ee/oo đặt dấu mũ vào chữ cùng loại không đứng cuối vần.
+        ///
+        /// Chỉ nhận khi kết quả là vần tiếng Việt có dấu mũ, để "hoa" + "o" không thành "hôa".
+        /// Ví dụ: "hoi" + "o" -> "hôi" ("hoijo" -> "hội"), "cau" + "a" -> "câu", "kieu" + "e" -> "kiêu".
+        ///
+        /// @param vowel   Nguyên âm đang gõ.
+        /// @param letter  Chữ vừa gõ: 'a', 'e' hoặc 'o'.
+        /// @return true nếu đặt dấu mũ được.
         bool circumflexReachesBack(const std::u32string& vowel, const char32_t letter) {
             static constexpr std::u32string_view keyVowels[] = {U"âu", U"ây", U"êu", U"iêu", U"yêu", U"ôi", U"uôi"};
             const size_t pos = vowel.rfind(letter);
@@ -44,14 +49,14 @@ namespace engine {
                     }
                     const std::u32string letter = telexOf(base);
                     keys += upper ? toUpperVi(letter[0]) : letter[0];
-                    keys.append(letter, 1); // phim dau chu (aa, aw, dd...) giu chu thuong
+                    keys.append(letter, 1); // Phím dấu chữ (aa, aw, dd...) giữ chữ thường: "Đ" -> "Dd".
                     if (base == U'o' && prevBase == U'o') {
-                        keys += U'o'; // "oo" se thanh "ô"; go them "o" de huy: "xooong" -> "xoong"
+                        keys += U'o'; // "oo" sẽ thành "ô"; gõ thêm "o" để huỷ: "xooong" -> "xoong".
                     }
                     prevBase = base;
                 }
                 if (tone != 0) {
-                    keys += TONE_KEYS[tone]; // phim thanh go cuoi tu
+                    keys += TONE_KEYS[tone]; // Phím thanh gõ cuối từ: "việt" -> "vieetj".
                 }
                 return keys;
             }
@@ -60,7 +65,7 @@ namespace engine {
                 if (cur.broken()) {
                     return std::nullopt;
                 }
-                // dd -> đ: phai check TRUOC valid(), vi buffer "d" chua co nguyen am
+                // dd -> đ: phải kiểm tra trước valid(), vì "d" chưa có nguyên âm.
                 if (key == U'd') {
                     if (cur.initial == U"đ") {
                         return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_DSTROKE};
@@ -74,15 +79,15 @@ namespace engine {
                     return std::nullopt;
                 }
 
-                // 1. THANH ĐIỆU: s f r x j
+                // 1. Thanh điệu: s f r x j. Ví dụ: "as" -> "á".
                 if (const int tone = toneOf(key); tone != 0) {
-                    if (cur.tone == tone) { // go lap -> huy
+                    if (cur.tone == tone) { // Gõ lặp thì huỷ: "ass" -> "as".
                         return Transform{.kind = Transform::Kind::CANCEL_TONE, .value = tone};
                     }
                     return Transform{.kind = Transform::Kind::TONE, .value = tone};
                 }
 
-                // 2. DẤU CHỮ
+                // 2. Dấu chữ.
                 switch (key) {
                     case U'a': // aa -> â
                         if (contains(cur.vowel, U'â')) {
@@ -111,18 +116,18 @@ namespace engine {
                         }
                         break;
 
-                    case U'w': { // aw -> ă, ow -> ơ, uw -> ư; go lap -> huy
+                    case U'w': { // aw -> ă, ow -> ơ, uw -> ư; gõ lặp thì huỷ: "aww" -> "aw".
                         const bool hasHorn =
                                 contains(cur.vowel, U'ă') || contains(cur.vowel, U'ơ') || contains(cur.vowel, U'ư');
 
                         if (hasHorn) {
-                            // Ngoai le: "ưo" + w -> hoan thien cap "ươ" (dduwowcj -> được)
+                            // Ngoại lệ: "ưo" + "w" -> hoàn thiện cặp "ươ". Ví dụ: "dduwowcj" -> "được".
                             for (size_t i = 0; i + 1 < cur.vowel.size(); ++i) {
                                 if (cur.vowel[i] == U'ư' && cur.vowel[i + 1] == U'o') {
                                     return Transform{.kind = Transform::Kind::MARK, .value = MARK_HORN};
                                 }
                             }
-                            // Con lai: da horn roi ma go them w la huy ("ưa"+w, "ươ"+w)
+                            // Còn lại: đã có móc mà gõ thêm "w" là huỷ. Ví dụ: "ưa" + "w" -> "uaw".
                             return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_HORN};
                         }
 
@@ -134,7 +139,7 @@ namespace engine {
                         break;
                     }
 
-                    case U'd': // dd -> đ (dau chu tren PHU AM DAU, khong phai vowel)
+                    case U'd': // dd -> đ: dấu nằm trên phụ âm đầu, không phải nguyên âm.
                         if (cur.initial == U"đ") {
                             return Transform{.kind = Transform::Kind::CANCEL_MARK, .value = MARK_DSTROKE};
                         }
@@ -146,7 +151,7 @@ namespace engine {
                     default:
                         break;
                 }
-                return std::nullopt; // phim thuong -> append
+                return std::nullopt; // Phím thường: nối thêm vào âm tiết.
             }
 
         private:
@@ -176,15 +181,15 @@ namespace engine {
             static int toneOf(const char32_t key) {
                 switch (key) {
                     case U's':
-                        return 1; // '
+                        return 1; // Sắc.
                     case U'f':
-                        return 2; // `
+                        return 2; // Huyền.
                     case U'r':
-                        return 3; // ?
+                        return 3; // Hỏi.
                     case U'x':
-                        return 4; // ~
+                        return 4; // Ngã.
                     case U'j':
-                        return 5; // .
+                        return 5; // Nặng.
                     default:
                         return 0;
                 }
