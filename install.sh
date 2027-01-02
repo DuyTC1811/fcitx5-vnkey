@@ -27,7 +27,7 @@ SOURCE_CACHE="${XDG_CACHE_HOME:-${HOME}/.cache}/fcitx5-telexkey"
 ROOT=""      # thu muc ma nguon, xac dinh trong main()
 BUILD_DIR="" # ${ROOT}/build-release
 PREFIX="/usr"
-MANIFEST_DIR="${PREFIX}/share/fcitx5-telexkey"
+MANIFEST_DIR="${PREFIX}/share/telexkey"
 MARKER="# Tao boi fcitx5-telexkey install.sh"
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"

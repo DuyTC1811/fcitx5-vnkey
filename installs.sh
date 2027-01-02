@@ -22,7 +22,7 @@ readonly ENV_FILE="$CONFIG_DIR/environment.d/99-zz-telexkey.conf"
 readonly LEGACY_ENV_FILE="$CONFIG_DIR/environment.d/90-telexkey.conf"
 readonly PROFILE_FILE="$CONFIG_DIR/fcitx5/profile"
 readonly AUTOSTART_FILE="$CONFIG_DIR/autostart/org.fcitx.Fcitx5.desktop"
-readonly SOURCE_INSTALL_MANIFEST="/usr/share/telexkey/install_manifest.txt"
+readonly SOURCE_INSTALL_MANIFEST="/usr/share/telexkey/install_manifest.txt" # install.sh ghi ở đây
 
 # Version tối thiểu, key là ID trong /etc/os-release
 declare -A MIN_VERSIONS=(
@@ -217,7 +217,18 @@ update_profile() {
         printf '\n[Groups/0/Items/%d]\nName=telexkey\nLayout=\n' "$item_count" >>"$PROFILE_FILE"
     fi
 
-    sed -i '/^\[Groups\/0\]$/,/^DefaultIM=/ s/^DefaultIM=.*/DefaultIM=telexkey/' "$PROFILE_FILE"
+    set_default_im
+}
+
+# Chỉ sửa section [Groups/0]: bỏ DefaultIM cũ (nếu có), ghi DefaultIM mới ngay dưới header
+set_default_im() {
+    awk '
+        /^\[/ { in_group0 = ($0 == "[Groups/0]") }
+        in_group0 && /^DefaultIM=/ { next }
+        { print }
+        $0 == "[Groups/0]" { print "DefaultIM=telexkey" }
+    ' "$PROFILE_FILE" >"$PROFILE_FILE.tmp"
+    mv "$PROFILE_FILE.tmp" "$PROFILE_FILE"
 }
 
 add_telexkey_to_fcitx5() {
