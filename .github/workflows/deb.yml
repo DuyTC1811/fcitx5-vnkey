@@ -1,0 +1,73 @@
+name: debian
+on:
+  push:
+    branches: ["release/**"]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build .deb
+        run: |
+          apt-get update -qq
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then export VERSION="${GITHUB_REF_NAME#v}"; fi
+          ./build-deb.sh
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  # Cai .deb tren may sach giong nguoi dung: bat loi thieu Depends hoac file cai sai cho
+  install-test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        distro:
+          - ubuntu:24.04              # Ubuntu 24
+          - debian:13                 # Debian 13
+          - linuxmintd/mint22.3-amd64 # Linux Mint 22.3
+    runs-on: ubuntu-latest
+    container: ${{ matrix.distro }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: deb
+
+      - name: CÀI ĐẶT VÀ KIỂM TRA
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ./telexkey_*.deb
+          dpkg -L telexkey
+          test -f /usr/share/fcitx5/addon/telexkey.conf
+          test -f /usr/share/fcitx5/inputmethod/telexkey.conf
+          ls /usr/lib/*/fcitx5/libtelexkey.so
+          ldd /usr/lib/*/fcitx5/libtelexkey.so | tee /dev/stderr | grep -q "not found" && exit 1 || true
+          apt-get remove -y telexkey
+
+  release:
+    needs: install-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # tao release va upload file
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: deb
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: telexkey_*.deb
+          generate_release_notes: true

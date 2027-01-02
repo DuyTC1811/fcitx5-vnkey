@@ -1,12 +1,11 @@
-Source: fcitx5-telexkey
+Source: telexkey
 Section: utils
 Priority: optional
 Maintainer: Duy Tran <duytran.81811@gmail.com>
 Build-Depends: debhelper-compat (= 13),
-               cmake (>= 3.28),
+               cmake (>= 3.20),
                g++ (>= 13),
                extra-cmake-modules,
-               gettext,
                libfcitx5core-dev,
                libfcitx5config-dev,
                libfcitx5utils-dev
@@ -16,16 +15,22 @@ Vcs-Git: https://github.com/DuyTC1811/telexkey.git
 Vcs-Browser: https://github.com/DuyTC1811/telexkey
 Rules-Requires-Root: no
 
-Package: fcitx5-telexkey
+Package: telexkey
 Architecture: any
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          fcitx5 (>= 5.0.0)
+Recommends: fcitx5-frontend-gtk3,
+            fcitx5-frontend-gtk4,
+            fcitx5-frontend-qt5,
+            fcitx5-config-qt,
+            im-config
 Enhances: fcitx5
 Description: Vietnamese input method (Telex) for Fcitx5
- fcitx5-telexkey is a Vietnamese input method engine for the Fcitx5
+ telexkey is a Vietnamese input method engine for the Fcitx5
  input method framework. It supports the Telex typing method with
- full NFC precomposed Unicode output.
+ full NFC precomposed Unicode output, and types without preedit
+ (no underlined text).
  .
  The engine core is a standalone C++23 library with no Fcitx5
  dependency, making it fully unit-testable, with a thin Fcitx5

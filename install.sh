@@ -32,8 +32,13 @@ MARKER="# Tao boi fcitx5-telexkey install.sh"
 
 CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
 PROFILE="${CONFIG_HOME}/fcitx5/profile"
-ENV_FILE="${CONFIG_HOME}/environment.d/90-fcitx5-telexkey.conf"
-GTK_ENV_FILE="${CONFIG_HOME}/environment.d/90-gtk-im-fcitx.conf"
+# systemd doc /usr/lib, /etc va ~/.config/environment.d roi xep TAT CA file theo ten: bien trung nhau
+# thi file co TEN XEP SAU thang, du nam o thu muc nao. Ubuntu co file trong /etc/environment.d dat
+# bien IM cho IBus -> dat ten "99-zz-" de file cua TelexKey luon doc sau cung.
+ENV_DIR="${CONFIG_HOME}/environment.d"
+ENV_FILE="${ENV_DIR}/99-zz-fcitx5-telexkey.conf"
+GTK_ENV_FILE="${ENV_DIR}/99-zz-gtk-im-fcitx.conf"
+LEGACY_ENV_FILES=("${ENV_DIR}/90-fcitx5-telexkey.conf" "${ENV_DIR}/90-gtk-im-fcitx.conf") # ten cu, xep truoc file he thong
 AUTOSTART_FILE="${CONFIG_HOME}/autostart/org.fcitx.Fcitx5.desktop"
 STATE_DIR="${CONFIG_HOME}/fcitx5-telexkey" # ghi nho cau hinh cu de --uninstall tra lai
 XINPUTRC="${HOME}/.xinputrc"                 # im-config (Debian/Ubuntu/Mint)
@@ -204,8 +209,34 @@ build_and_install() {
 # ---------------------------------------------------------------------------
 # 3. MOI TRUONG + TU CHAY
 # ---------------------------------------------------------------------------
+# Ban cu dat ten "90-": doi sang ten moi de khong bi file he thong ghi de (chi file script tao).
+rename_legacy_env_files() {
+    local old new
+    for old in "${LEGACY_ENV_FILES[@]}"; do
+        [[ -f "${old}" ]] && grep -qxF "${MARKER}" "${old}" || continue
+        case "${old}" in
+            *gtk-im*) new="${GTK_ENV_FILE}" ;;
+            *) new="${ENV_FILE}" ;;
+        esac
+        mv -f "${old}" "${new}"
+        info "Doi ten ${old} -> ${new}"
+        NEED_RELOGIN=1
+    done
+}
+
+# Bao file he thong nao cung dat bien IM (vi du Ubuntu dat ibus): file cua TelexKey doc sau nen thang.
+report_system_im_env() {
+    local f
+    for f in /usr/lib/environment.d/*.conf /usr/local/lib/environment.d/*.conf /etc/environment.d/*.conf; do
+        [[ -f "${f}" ]] && grep -qE '^[[:space:]]*(export[[:space:]]+)?(GTK_IM_MODULE|QT_IM_MODULES?|XMODIFIERS)=' "${f}" || continue
+        info "${f} cung dat bien bo go; ${ENV_DIR}/99-zz-* doc sau nen gia tri fcitx thang"
+    done
+}
+
 # Bien moi truong de app goi Fcitx5. GTK_IM_MODULE dat rieng trong setup_gtk_im_module.
 setup_environment() {
+    rename_legacy_env_files
+    report_system_im_env
     if [[ -f "${ENV_FILE}" ]]; then
         return
     fi
@@ -471,7 +502,7 @@ uninstall() {
         warn "Khong thay ${manifest}: TelexKey chua duoc cai bang script nay"
     fi
     local f
-    for f in "${ENV_FILE}" "${GTK_ENV_FILE}" "${AUTOSTART_FILE}"; do
+    for f in "${ENV_FILE}" "${GTK_ENV_FILE}" "${LEGACY_ENV_FILES[@]}" "${AUTOSTART_FILE}"; do
         if [[ -f "${f}" ]] && grep -qxF "${MARKER}" "${f}"; then
             rm -f "${f}"
             info "Da xoa ${f}"
@@ -535,7 +566,8 @@ update_telexkey() {
     new_version="$(git -C "${ROOT}" rev-parse --short HEAD 2>/dev/null || echo "?")"
     build_and_install
     NEED_RELOGIN=0
-    setup_im_config # may cai truoc khi script biet im-config/imsettings cung duoc sua
+    rename_legacy_env_files # may cai truoc khi script biet thu tu environment.d, im-config, imsettings
+    setup_im_config
     setup_imsettings
     start_fcitx5
     echo

@@ -1,5 +1,4 @@
 #!/usr/bin/make -f
-# Bat verbose de de debug khi build fail
 export DH_VERBOSE = 1
 
 %:
@@ -8,4 +7,5 @@ export DH_VERBOSE = 1
 override_dh_auto_configure:
 	dh_auto_configure -- \
 		-DBUILD_ADDON=ON \
+		-DENABLE_TESTS=ON \
 		-DCMAKE_BUILD_TYPE=Release

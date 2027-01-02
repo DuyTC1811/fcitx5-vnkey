@@ -1,9 +1,7 @@
-fcitx5-telexkey (0.0.1) unstable; urgency=medium
+telexkey (0.1.0) unstable; urgency=medium
 
-  * Initial release.
-  * Telex input method with full NFC precomposed tone output.
-  * Standalone C++23 engine core (libvietcore) with unit test suite.
-  * Fcitx5 addon layer: preedit, per-context state, commit-with-space,
-    Enter/Tab key forwarding.
+  * First release.
+  * Vietnamese Telex input method for Fcitx5, typing without preedit.
+  * Standalone C++23 engine core with unit tests.
 
- -- Duy Tran <duytran.81811@gmail.com>  Sat, 18 Jul 2026 10:00:00 +0700
+ -- Duy Tran <duytran.81811@gmail.com>  Fri, 01 Jan 2027 10:00:00 +0700
